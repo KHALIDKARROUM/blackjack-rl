@@ -1,0 +1,134 @@
+"""Checks for the game and both agents. A bug here would teach the wrong lesson."""
+import random
+from collections import Counter
+
+import blackjack
+from agent import MonteCarloAgent
+from blackjack import HIT, STAND, draw, play, score
+from exact import solve
+from q_agent import QLearningAgent
+
+
+def play_with_cards(cards, policy):
+    """Play one hand with a fixed list of cards instead of random ones."""
+    deck = iter(cards)
+    original = blackjack.draw
+    blackjack.draw = lambda: next(deck)
+    try:
+        return play(policy)
+    finally:
+        blackjack.draw = original
+
+
+def always_stand(state):
+    return STAND
+
+
+def hit_below_17(state):
+    return HIT if state[0] < 17 else STAND
+
+
+# Card order in every hand: player, player, dealer (visible), dealer (hidden), then draws
+
+def test_score():
+    assert score([10, 7]) == (17, False)
+    assert score([1, 6]) == (17, True)        # ace as 11
+    assert score([1, 6, 10]) == (17, False)   # ace drops to 1
+    assert score([1, 1]) == (12, True)        # only one ace can be 11
+    assert score([1, 10]) == (21, True)
+
+
+def test_win_draw_loss():
+    assert play_with_cards([10, 10, 10, 8], always_stand)[1] == 1
+    assert play_with_cards([10, 8, 10, 8], always_stand)[1] == 0
+    assert play_with_cards([10, 7, 10, 8], always_stand)[1] == -1
+
+
+def test_player_bust_loses():
+    decisions, reward = play_with_cards([10, 6, 10, 6, 10], hit_below_17)
+    assert decisions == [((16, 10, False), HIT)]
+    assert reward == -1
+
+
+def test_dealer_bust_wins():
+    assert play_with_cards([10, 2, 10, 6, 10], always_stand)[1] == 1
+
+
+def test_dealer_stands_on_soft_17():
+    # Dealer has ace + 6 = 17 and must stop, so 18 wins
+    assert play_with_cards([10, 8, 1, 6], always_stand)[1] == 1
+
+
+def test_every_decision_is_recorded():
+    decisions, reward = play_with_cards([2, 3, 10, 7, 4, 10], hit_below_17)
+    assert decisions == [
+        ((5, 10, False), HIT),
+        ((9, 10, False), HIT),
+        ((19, 10, False), STAND),
+    ]
+    assert reward == 1
+
+
+def test_card_odds():
+    random.seed(0)
+    counts = Counter(draw() for _ in range(130_000))
+    assert set(counts) == set(range(1, 11))
+    assert abs(counts[10] / 130_000 - 4 / 13) < 0.01
+    assert abs(counts[1] / 130_000 - 1 / 13) < 0.01
+
+
+# One losing hand: hit on 12, reach 16, hit again, bust.
+TWELVE, SIXTEEN = (12, 10, False), (16, 10, False)
+
+
+def test_monte_carlo_learns_from_the_real_result():
+    agent = MonteCarloAgent()
+    agent.Q[SIXTEEN] = [-0.5, -0.4]
+    agent.learn([(TWELVE, HIT), (SIXTEEN, HIT)], reward=-1)
+    assert agent.Q[TWELVE][HIT] == -1    # every move gets the final result
+
+
+def test_q_learning_learns_from_its_next_guess():
+    agent = QLearningAgent()
+    agent.Q[SIXTEEN] = [-0.5, -0.4]
+    agent.learn_move(TWELVE, HIT, 0, SIXTEEN)
+    assert agent.Q[TWELVE][HIT] == -0.4  # the best guess at 16, before the hand ends
+    agent.learn_move(SIXTEEN, HIT, -1, None)
+    assert agent.Q[SIXTEEN][HIT] == -1   # the hand is over, so this is the real result
+
+
+def test_exploration_fades_with_visits():
+    agent = MonteCarloAgent(epsilon=0.1, fade=1_000)
+    assert agent.exploration_rate(SIXTEEN) == 0.1    # never seen: full exploration
+    agent.N[SIXTEEN] = [600, 400]
+    assert agent.exploration_rate(SIXTEEN) == 0.05   # 1,000 visits: half
+    assert agent.exploration_rate(TWELVE) == 0.1     # other states are not affected
+    assert MonteCarloAgent().exploration_rate(SIXTEEN) == 0.1
+
+
+def test_first_move_only_explores_once_per_hand():
+    random.seed(0)
+    for agent_type in (MonteCarloAgent, QLearningAgent):
+        agent = agent_type(epsilon=1.0, first_move_only=True)
+        agent.Q[SIXTEEN] = [-0.5, -0.4]
+        first, later = set(), set()
+        for _ in range(100):
+            agent.first_move = True  # train() does this at the start of each hand
+            first.add(agent.explore(SIXTEEN))
+            later.add(agent.explore(SIXTEEN))
+        assert first == {STAND, HIT}  # the first move is random
+        assert later == {HIT}         # after that, always the best move
+
+
+def test_answer_key_matches_simulation():
+    random.seed(0)
+    exact_reward = solve(hit_below_17)[0]
+    assert abs(blackjack.average_reward(hit_below_17, 200_000) - exact_reward) < 0.01
+
+
+if __name__ == "__main__":
+    tests = [f for name, f in list(globals().items()) if name.startswith("test_")]
+    for test in tests:
+        test()
+        print("ok  ", test.__name__)
+    print(f"All {len(tests)} checks passed")
