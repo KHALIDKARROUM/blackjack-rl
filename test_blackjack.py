@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 import blackjack
+import counting
 from agent import MonteCarloAgent
 from blackjack import ALL_MOVES, BASIC_MOVES, DOUBLE, HIT, STAND, Hand, draw, play, score
 from exact import solve
@@ -171,6 +172,34 @@ def test_answer_key_matches_simulation():
         exact_reward = solve(policy, can_double)[0]
         simulated = blackjack.average_reward(policy, 200_000, can_double)
         assert abs(simulated - exact_reward) < 0.01
+
+
+def test_real_deck_has_the_right_cards():
+    cards, deck = counting.new_deck(6)
+    seen = Counter(int(counting.draw_and_show(cards, deck)) for _ in range(6 * 52))
+    assert seen == {card: 96 if card == 10 else 24 for card in range(1, 11)}
+    assert deck[counting.LEFT] == 0 and deck[counting.COUNT] == 0  # a full deck adds up to 0
+
+
+def test_count_is_per_deck_left():
+    for left, count, expected in ((26, 1, 2), (52, 3, 3), (156, 6, 2), (26, -1, -2), (52, 20, 5)):
+        deck = counting.new_deck(1)[1]
+        deck[counting.LEFT], deck[counting.COUNT] = left, count
+        assert counting.count_level(deck, 5) - 5 == expected
+        assert counting.count_level(deck, 0) == 0  # this agent ignores the count
+
+
+def test_bonus_game_matches_the_answer_key():
+    """With 500 decks, the cards already played change almost nothing."""
+    results = counting.results_by_count(1, 4_000_000, counting.book_table(),
+                                        *counting.new_deck(500), 0, 0.5)
+    assert abs(counting.average(results) - solve(can_double=True, bonus=True)[0]) < 0.0025
+
+
+def test_high_count_is_good_for_the_player():
+    results = counting.results_by_count(1, 4_000_000, counting.book_table(),
+                                        *counting.new_deck(1), 0, 0.5)
+    assert counting.average(results[8:]) > 0.01 and counting.average(results[:3]) < -0.01
 
 
 def test_web_page_has_the_trained_agent():

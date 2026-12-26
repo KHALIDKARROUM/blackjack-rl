@@ -36,11 +36,35 @@ The first two results come from the simpler game, with only hit and stand. This 
 
 ![Average reward of Monte Carlo and Q-learning as they train on more hands](comparison_double.png)
 
+## Can counting cards beat the dealer?
+
+**Yes with one deck, if you bet more at the right time. With six decks, the same bets are not enough.**
+
+Until here, the deck was endless, so the past did not matter. [counting.py](counting.py) uses a real deck, where each card played changes the odds. A blackjack (an ace and a 10) also pays 1.5.
+
+The agent sees one more number, the count. It goes up by 1 for each small card played (2 to 6), and down by 1 for each 10 or ace. A high count means that more 10s and aces are left, and this is good for the player.
+
+| Average result per hand, one deck | Always bets 1 | Bets 1 or 8 |
+|---|---:|---:|
+| Book strategy, without counting | -0.0056 | |
+| Monte Carlo, ignores the count | -0.0047 | |
+| Monte Carlo, counts cards | -0.0032 | **+0.0295** |
+
+The agents were trained on 30 million hands, 4 times each. The bets were learned by one of these agents, then tested on 80 million new hands.
+
+1. **The count tells you when to bet more.** The next hand is worth -0.034 when the count is very low, and +0.031 when it is very high. It is positive for about a third of the hands.
+2. **More information needs more practice.** With the count, there are 11 times more situations to learn. After 1 million hands, the agent that counts is much worse (-0.0168 against -0.0066). It needs about 10 million hands to catch up.
+3. **The count decides the hard 16 against a 10.** At zero, hitting and standing are worth the same. On average, the 4 agents learned to hit below zero and to stand above zero.
+4. **Luck stays bigger than the advantage for a long time.** The agent that wins on average is ahead only 57% of the time after 1,000 hands, and 96% after 100,000.
+5. **The number of decks matters.** With six decks, the count moves less. With the same training and the same bets, the agent still loses a little (-0.003).
+
+![Learning with and without the count, and the value of the next hand for each count](counting.png)
+
 ## Play it yourself
 
 Open [web/index.html](web/index.html) in a browser. You play against the dealer, and after each move the page shows what the trained agent would have done, and how much each move is worth.
 
-It also separates luck from skill: you see your points, and next to them the points you lost to mistakes. A good decision can still lose.
+It also separates luck from skill: you see your points, and next to them the points you lost to mistakes. A good decision can still lose. The page uses the simpler game, with an endless deck.
 
 ## How the agents learn
 
@@ -68,9 +92,11 @@ python train.py
 | `python compare.py` | Compares Monte Carlo and Q-learning with double down | 1 minute |
 | `python compare.py first` | Same comparison, with only hit and stand | 1 minute |
 | `python fading.py` | Tests three ways to explore | 1 minute |
+| `python counting.py` | Trains the agent that counts cards, with one deck | 1 minute |
+| `python counting.py 6` | Same, with six decks | 1 minute |
 | `python experiments.py` | Shows what happens without exploration, with less data, or without the dealer's card | 2 minutes |
 | `python baseline.py` | Scores the simple players | 10 seconds |
-| `python test_blackjack.py` | Checks the game and both agents | A few seconds |
+| `python test_blackjack.py` | Checks the games and the agents | 20 seconds |
 
 Times are approximate, on a recent laptop.
 
@@ -79,6 +105,7 @@ Times are approximate, on a recent laptop.
 - [blackjack.py](blackjack.py): the game.
 - [agent.py](agent.py): the Monte Carlo agent.
 - [q_agent.py](q_agent.py): the Q-learning agent.
+- [counting.py](counting.py): the real deck, and the agent that counts cards.
 - [exact.py](exact.py): the perfect strategy, used for grading.
 - [charts.py](charts.py): the drawing code.
 - [web/](web): the page where you can play. `node web/test_game.js` checks that it follows the same rules as the Python game.
@@ -86,7 +113,9 @@ Times are approximate, on a recent laptop.
 ## Rules used
 
 - Cards come from an endless deck, so counting cards does not help.
+- In `counting.py`, one deck is shuffled again when half of it is played, and six decks after three quarters.
 - The dealer stops at 17 or more.
 - The moves are hit, stand, and double on the first move only (no split).
 - After a double, you get exactly one card and your turn ends.
 - A win pays 1, with no bonus for a blackjack.
+- In `counting.py`, a blackjack pays 1.5. If the dealer has one, the hand ends before you play.

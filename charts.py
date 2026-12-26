@@ -59,6 +59,16 @@ def learning_curve(points, baselines, path):
     plt.close(fig)
 
 
+def draw_runs(ax, hands, curves):
+    """One line per agent, with shading from its worst to its best run."""
+    for color, (name, runs) in zip((BLUE, ORANGE), curves.items()):
+        columns = list(zip(*runs))
+        ax.fill_between(hands, [min(c) for c in columns], [max(c) for c in columns],
+                        color=color, alpha=0.12, linewidth=0, zorder=2)
+        ax.plot(hands, [sum(c) / len(c) for c in columns], "o-", color=color, linewidth=2,
+                markersize=8, markeredgecolor="white", markeredgewidth=2, label=name, zorder=3)
+
+
 def comparison(hands, curves, best, title, path):
     """curves: {agent name: one list of rewards per run}."""
     fig, ax = plt.subplots(figsize=(9, 5), dpi=150)
@@ -68,18 +78,55 @@ def comparison(hands, curves, best, title, path):
     lowest = min(min(run) for runs in curves.values() for run in runs)
     ax.set_ylim(min(-0.2, lowest - 0.01), 0)
     reference_line(ax, "Best possible", best, right_edge)
-
-    for color, (name, runs) in zip((BLUE, ORANGE), curves.items()):
-        columns = list(zip(*runs))
-        ax.fill_between(hands, [min(c) for c in columns], [max(c) for c in columns],
-                        color=color, alpha=0.12, linewidth=0, zorder=2)
-        ax.plot(hands, [sum(c) / len(c) for c in columns], "o-", color=color, linewidth=2,
-                markersize=8, markeredgecolor="white", markeredgewidth=2, label=name, zorder=3)
+    draw_runs(ax, hands, curves)
 
     ax.set_title(title, loc="left", fontsize=14, weight="bold", pad=14)
     ax.legend(loc="lower right", frameon=False, title="Line: average of all runs\n"
               "Shading: worst to best run", alignment="left")
     style_hands_axes(ax)
+    fig.savefig(path, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def counting(hands, curves, book, values, bets, path):
+    """Left: learning with and without the count. Right: the next hand's value for each count."""
+    fig, (left, right) = plt.subplots(1, 2, figsize=(13, 5), dpi=150)
+    left.set_xscale("log")
+    left.set_xlim(hands[0] * 0.8, hands[-1] * 1.3)
+    left.axhline(book, color=SOFT_INK, linewidth=1.5, dashes=(6, 4), zorder=1,
+                 label="Book strategy, without counting")
+    draw_runs(left, hands, curves)
+    left.set_title("Counting needs more practice, then plays better",
+                   loc="left", fontsize=14, weight="bold", pad=14)
+    left.legend(loc="lower right", frameon=False)
+    style_hands_axes(left)
+    left.set_ylabel("Average result per hand, always betting 1", color=SOFT_INK)
+
+    top = len(values) // 2
+    counts = [f"{level - top:+d}".replace("-", "\u2212") if level != top else "0"
+              for level in range(len(values))]
+    counts[0], counts[-1] = f"{counts[0]}\nor less", f"{counts[-1]}\nor more"
+    colors = [BLUE if bet > 1 else AXIS for bet in bets]
+    right.bar(counts, values, width=0.8, color=colors, zorder=2)
+    right.axhline(0, color=SOFT_INK, linewidth=1)
+    right.margins(y=0.12)
+    for x, value in enumerate(values):
+        text, side = f"{value:+.3f}".replace("-", "\u2212"), 1 if value > 0 else -1
+        right.annotate(text, (x, value), xytext=(0, 4 * side), textcoords="offset points",
+                       ha="center", va="bottom" if value > 0 else "top", fontsize=9)
+    right.set_title("A high count makes the next hand worth playing",
+                    loc="left", fontsize=14, weight="bold", pad=14)
+    right.set_xlabel("Count per deck left, before the cards are dealt", color=SOFT_INK)
+    right.set_ylabel("Average result of the next hand, for a bet of 1", color=SOFT_INK)
+    right.grid(axis="y", color=GRID, linewidth=1)
+    right.set_axisbelow(True)
+    right.tick_params(colors=SOFT_INK, length=0)
+    for spine in right.spines.values():
+        spine.set_visible(False)
+    right.legend(handles=[Patch(color=BLUE, label=f"The agent bets {max(bets)}"),
+                          Patch(color=AXIS, label="The agent bets 1")],
+                 loc="upper left", frameon=False)
+    fig.tight_layout(w_pad=4)
     fig.savefig(path, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
