@@ -1,31 +1,32 @@
 # Blackjack RL
 
-**When should you hit, and when should you stand?** Two agents learn the answer by playing, without ever being told the card odds.
+**When should you hit, stand, or double your bet?** Two agents learn the answer by playing, without ever being told the card odds.
 
 This is a small project to understand reinforcement learning: Monte Carlo methods, Q-learning, and decisions under uncertainty. The code is plain Python, with no RL library.
 
-![Strategy learned by the Monte Carlo agent, for each total and dealer card](strategy.png)
+![First move learned by the Monte Carlo agent, for each total and dealer card](strategy.png)
 
 ## Main results
 
-Average reward per hand (win = 1, draw = 0, loss = -1). The two agents were trained on 1 million hands, and their scores are the average of 8 runs.
+Average reward per hand (win = 1, draw = 0, loss = -1, and twice as much after a double). The two agents were trained on 1 million hands, and their scores are the average of 8 runs.
 
-| Player | Average reward |
-|---|---:|
-| Random | -0.396 |
-| Always stand | -0.186 |
-| Copy the dealer (hit below 17) | -0.079 |
-| Monte Carlo | -0.0469 |
-| Q-learning | -0.0468 |
-| **Best possible** | **-0.0466** |
+| Player | Hit and stand only | With double down |
+|---|---:|---:|
+| Random | -0.396 | -0.510 |
+| Always stand | -0.186 | -0.186 |
+| Copy the dealer (hit below 17) | -0.079 | -0.079 |
+| Monte Carlo | -0.0469 | -0.0352 |
+| Q-learning | -0.0468 | -0.0350 |
+| **Best possible** | **-0.0466** | **-0.0340** |
 
 Even perfect play loses a little, because the player can bust before the dealer plays.
 
 1. **When you explore matters as much as how much.** A common method is to play a random move 10% of the time (epsilon-greedy). With it, Monte Carlo gets a hard 16 against a 10 wrong, and more training makes it worse. Exploring only on the first move of each hand fixes it.
 2. **Fading is not enough.** Exploring less and less over time only partly solves the problem.
-3. **Q-learning needs fewer hands.** After 10,000 hands it scores -0.069, against -0.079 for Monte Carlo. After 1 million hands the two are almost equal.
+3. **Q-learning needs fewer hands.** With double down, it scores -0.094 after 10,000 hands, against -0.105 for Monte Carlo. After 1 million hands the two are almost equal.
+4. **A third move pays off, but only with enough practice.** After 10,000 hands, Monte Carlo plays worse with double down than without it (-0.105 against -0.079). After 100,000 hands it plays better (-0.0475 against -0.0509). There is one more move to try, and results twice as big carry twice as much luck.
 
-How often Monte Carlo gets a hard 16 against a 10 right (the correct move is to hit, but only just):
+The first two results come from the simpler game, with only hit and stand. This is how often Monte Carlo gets a hard 16 against a 10 right (the correct move is to hit, but only just):
 
 | How it explores | After 1 million hands (100 runs) | After 10 million hands (20 runs) |
 |---|---:|---:|
@@ -33,11 +34,11 @@ How often Monte Carlo gets a hard 16 against a 10 right (the correct move is to 
 | Fading from 10% | 53% | 60% |
 | **First move only** | **75%** | **100%** |
 
-![Average reward of Monte Carlo and Q-learning as they train on more hands](comparison_first_move.png)
+![Average reward of Monte Carlo and Q-learning as they train on more hands](comparison_double.png)
 
 ## How the agents learn
 
-For each situation (my total, the dealer's visible card, and whether I have an ace counted as 11), an agent keeps the average result of hitting and of standing. It then plays the better one.
+For each situation (my total, the dealer's visible card, and whether I have an ace counted as 11), an agent keeps the average result of each move. It then plays the best one.
 
 - **Monte Carlo**: waits for the end of the hand, then learns from the real result.
 - **Q-learning**: learns after every move, from its own estimate of the next situation.
@@ -58,7 +59,8 @@ python train.py
 | Command | What it does | Time |
 |---|---|---|
 | `python train.py` | Trains the Monte Carlo agent and draws its charts | 30 seconds |
-| `python compare.py` | Compares Monte Carlo and Q-learning | 1 minute |
+| `python compare.py` | Compares Monte Carlo and Q-learning with double down | 1 minute |
+| `python compare.py first` | Same comparison, with only hit and stand | 1 minute |
 | `python fading.py` | Tests three ways to explore | 1 minute |
 | `python experiments.py` | Shows what happens without exploration, with less data, or without the dealer's card | 2 minutes |
 | `python baseline.py` | Scores the simple players | 10 seconds |
@@ -78,5 +80,6 @@ Times are approximate, on a recent laptop.
 
 - Cards come from an endless deck, so counting cards does not help.
 - The dealer stops at 17 or more.
-- The only moves are hit and stand (no double, no split).
+- The moves are hit, stand, and double on the first move only (no split).
+- After a double, you get exactly one card and your turn ends.
 - A win pays 1, with no bonus for a blackjack.

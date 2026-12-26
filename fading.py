@@ -80,7 +80,7 @@ def one_run(job):
     """Returns the score, and what the agent thinks 16 against a 10 is worth."""
     Q = train(*job)
 
-    def best_action(state):
+    def best_action(state, allowed):
         total, dealer_card, ace = state
         q = Q[total, dealer_card, int(ace)]
         return HIT if q[HIT] > q[STAND] else STAND

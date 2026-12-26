@@ -2,21 +2,24 @@
 import random
 from collections import defaultdict
 
-from blackjack import HIT, STAND, play
+from blackjack import ALL_MOVES, BASIC_MOVES, HIT, STAND, play
 
 
 class MonteCarloAgent:
-    def __init__(self, epsilon=0.1, fade=None, first_move_only=False, sees_dealer=True):
+    def __init__(self, epsilon=0.1, fade=None, first_move_only=False, sees_dealer=True,
+                 can_double=False):
         self.epsilon = epsilon          # how often to try a random action
         self.fade = fade                # visits until a state's epsilon has halved
         self.first_move_only = first_move_only  # explore once per hand, then play well
         self.first_move = True          # is this the first move of the hand?
         self.sees_dealer = sees_dealer  # only turned off in experiment 3
+        self.can_double = can_double    # play the game with double down
 
         # Q[state][action]: average final reward seen after that action
         # N[state][action]: how many times that action was tried
-        self.Q = defaultdict(lambda: [0.0, 0.0])
-        self.N = defaultdict(lambda: [0, 0])
+        moves = len(ALL_MOVES if can_double else BASIC_MOVES)
+        self.Q = defaultdict(lambda: [0.0] * moves)
+        self.N = defaultdict(lambda: [0] * moves)
 
     def view(self, state):
         """What the agent notices about a state."""
@@ -25,10 +28,10 @@ class MonteCarloAgent:
 
     # Step 3: choosing an action
 
-    def best_action(self, state):
-        """EXPLOITATION: pick the action with the higher average so far."""
+    def best_action(self, state, allowed=BASIC_MOVES):
+        """EXPLOITATION: pick the allowed action with the highest average so far."""
         q = self.Q[self.view(state)]
-        return HIT if q[HIT] > q[STAND] else STAND
+        return max(allowed, key=q.__getitem__)
 
     def exploration_rate(self, state):
         """How often to act randomly here. With fade, well-known states get less."""
@@ -37,15 +40,15 @@ class MonteCarloAgent:
         visits = sum(self.N[self.view(state)])
         return self.epsilon * self.fade / (self.fade + visits)
 
-    def explore(self, state):
+    def explore(self, state, allowed=BASIC_MOVES):
         """EPSILON-GREEDY: usually the best action, sometimes a random one."""
         rate = self.exploration_rate(state)
         if self.first_move_only and not self.first_move:
             rate = 0  # from here on, only the best moves
         self.first_move = False
         if random.random() < rate:
-            return random.choice([STAND, HIT])
-        return self.best_action(state)
+            return random.choice(allowed)
+        return self.best_action(state, allowed)
 
     # Step 4: learning from finished hands
 
@@ -61,7 +64,7 @@ class MonteCarloAgent:
     def train(self, hands):
         for _ in range(hands):
             self.first_move = True
-            decisions, reward = play(self.explore)
+            decisions, reward = play(self.explore, self.can_double)
             self.learn(decisions, reward)
 
 

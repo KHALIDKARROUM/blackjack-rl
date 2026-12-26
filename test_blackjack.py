@@ -4,28 +4,36 @@ from collections import Counter
 
 import blackjack
 from agent import MonteCarloAgent
-from blackjack import HIT, STAND, draw, play, score
+from blackjack import ALL_MOVES, BASIC_MOVES, DOUBLE, HIT, STAND, Hand, draw, play, score
 from exact import solve
 from q_agent import QLearningAgent
 
 
-def play_with_cards(cards, policy):
+def play_with_cards(cards, policy, can_double=False):
     """Play one hand with a fixed list of cards instead of random ones."""
     deck = iter(cards)
     original = blackjack.draw
     blackjack.draw = lambda: next(deck)
     try:
-        return play(policy)
+        return play(policy, can_double)
     finally:
         blackjack.draw = original
 
 
-def always_stand(state):
+def always_stand(state, allowed):
     return STAND
 
 
-def hit_below_17(state):
+def hit_below_17(state, allowed):
     return HIT if state[0] < 17 else STAND
+
+
+def double_when_possible(state, allowed):
+    return DOUBLE if DOUBLE in allowed else STAND
+
+
+def double_9_to_11(state, allowed):
+    return DOUBLE if DOUBLE in allowed and 9 <= state[0] <= 11 else hit_below_17(state, allowed)
 
 
 # Card order in every hand: player, player, dealer (visible), dealer (hidden), then draws
@@ -69,6 +77,26 @@ def test_every_decision_is_recorded():
     assert reward == 1
 
 
+def test_double_takes_one_card_and_doubles_the_result():
+    for card, reward in ((10, 2), (6, 0), (2, -2)):  # 11 becomes 21, 17 or 13, against 17
+        result = play_with_cards([5, 6, 10, 7, card], double_when_possible, can_double=True)
+        assert result == ([((11, 10, False), DOUBLE)], reward)
+    assert play_with_cards([10, 6, 10, 7, 10], double_when_possible, can_double=True)[1] == -2  # bust
+
+
+def test_double_is_only_for_the_first_move():
+    assert Hand().allowed() == BASIC_MOVES
+    hand = Hand(can_double=True)
+    assert hand.allowed() == ALL_MOVES
+    hand.player = [2, 2, 2]  # already took a card
+    assert hand.allowed() == BASIC_MOVES
+    try:
+        hand.step(DOUBLE)
+    except ValueError:
+        return
+    raise AssertionError("doubling after the first move should fail")
+
+
 def test_card_odds():
     random.seed(0)
     counts = Counter(draw() for _ in range(130_000))
@@ -97,6 +125,21 @@ def test_q_learning_learns_from_its_next_guess():
     assert agent.Q[SIXTEEN][HIT] == -1   # the hand is over, so this is the real result
 
 
+def test_q_learning_does_not_expect_to_double_later():
+    agent = QLearningAgent(can_double=True)
+    agent.Q[SIXTEEN] = [-0.5, -0.4, 1.0]
+    agent.learn_move(TWELVE, HIT, 0, SIXTEEN)
+    assert agent.Q[TWELVE][HIT] == -0.4  # not 1.0: a second move can't be a double
+
+
+def test_both_agents_can_train_with_doubling():
+    random.seed(0)
+    for agent_type in (MonteCarloAgent, QLearningAgent):
+        agent = agent_type(epsilon=1.0, first_move_only=True, can_double=True)
+        agent.train(3_000)  # a double at the wrong time would raise an error
+        assert sum(n[DOUBLE] for n in agent.N.values()) > 900  # about 1 first move in 3
+
+
 def test_exploration_fades_with_visits():
     agent = MonteCarloAgent(epsilon=0.1, fade=1_000)
     assert agent.exploration_rate(SIXTEEN) == 0.1    # never seen: full exploration
@@ -122,8 +165,10 @@ def test_first_move_only_explores_once_per_hand():
 
 def test_answer_key_matches_simulation():
     random.seed(0)
-    exact_reward = solve(hit_below_17)[0]
-    assert abs(blackjack.average_reward(hit_below_17, 200_000) - exact_reward) < 0.01
+    for policy, can_double in ((hit_below_17, False), (double_9_to_11, True)):
+        exact_reward = solve(policy, can_double)[0]
+        simulated = blackjack.average_reward(policy, 200_000, can_double)
+        assert abs(simulated - exact_reward) < 0.01
 
 
 if __name__ == "__main__":

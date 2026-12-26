@@ -6,7 +6,7 @@ It picks actions exactly like the Monte Carlo agent. Only the learning differs:
     Q-learning:   learn after every move, from its own guess about the next state.
 """
 from agent import MonteCarloAgent
-from blackjack import Hand
+from blackjack import HIT, STAND, Hand
 
 
 class QLearningAgent(MonteCarloAgent):
@@ -19,8 +19,10 @@ class QLearningAgent(MonteCarloAgent):
         if next_state is None:
             target = reward  # the hand is over, so this is the real result
         else:
-            # BOOTSTRAPPING: use the current guess for the best next action
-            target = reward + max(self.Q[self.view(next_state)])
+            # BOOTSTRAPPING: use the current guess for the best next action.
+            # Doubling is left out, because it is never allowed after the first move
+            q = self.Q[self.view(next_state)]
+            target = reward + max(q[STAND], q[HIT])
 
         seen = self.view(state)
         self.N[seen][action] += 1
@@ -30,10 +32,10 @@ class QLearningAgent(MonteCarloAgent):
     def train(self, hands):
         for _ in range(hands):
             self.first_move = True
-            hand = Hand()
+            hand = Hand(self.can_double)
             state, done = hand.state(), False
             while not done:
-                action = self.explore(state)
+                action = self.explore(state, hand.allowed())
                 next_state, reward, done = hand.step(action)
                 self.learn_move(state, action, reward, next_state)
                 state = next_state

@@ -8,15 +8,15 @@ import random
 from blackjack import HIT, STAND, average_reward
 
 
-def random_player(state):
-    return random.choice([STAND, HIT])
+def random_player(state, allowed):
+    return random.choice(allowed)
 
 
-def always_stand(state):
+def always_stand(state, allowed):
     return STAND
 
 
-def copy_the_dealer(state):
+def copy_the_dealer(state, allowed):
     total, dealer_card, usable_ace = state
     return HIT if total < 17 else STAND
 
