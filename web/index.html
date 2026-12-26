@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackjack trainer</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #1b1013);
+  --ink: light-dark(#231318, #f6ecee);
+  --soft: light-dark(#6b555c, #c0abb1);
+  --line: light-dark(#e6d9dd, #432d34);
+  --blank: light-dark(#f0e7ea, #33222a);
+  --felt: light-dark(#8f1a3e, #6a122d);
+  --felt-low: light-dark(#73112f, #4c0c20);
+  --rail: #2a1218;
+  --stand: #c4500f; --hit: #1f6bc7; --double: #007d68;
+  --slab: Rockwell, "Roboto Slab", "American Typewriter", Georgia, serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+h1, h2, p { margin: 0; }
+button, input { font: inherit; }
+main { display: grid; min-height: 100%; }
+[hidden] { display: none !important; }
+
+/* The table */
+#table { display: flex; flex-direction: column; background: radial-gradient(110% 80% at 50% 0, var(--felt), var(--felt-low)); color: #fff; }
+header { padding: 18px 20px 0; }
+h1 { font: 700 26px/1.1 var(--slab); }
+header p { margin-top: 6px; color: #f3d9e0; max-width: 52ch; }
+#felt { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px 16px; }
+.seat { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.total { font-weight: 600; }
+.cards { --card: 126px; display: flex; min-height: var(--card); padding-left: var(--lap, 0px); }
+.cards svg { width: calc(var(--card) * 5 / 7); height: var(--card); flex: none; margin-left: calc(-1 * var(--lap, 0px)); filter: drop-shadow(0 3px 0 rgb(0 0 0 / .28)); }
+.cards svg.new { animation: slide .22s ease-out; }
+@keyframes slide { from { transform: translate(60px, -40px); opacity: 0; } }
+#print { width: min(100%, 520px); height: auto; }
+#print text { font: 700 17px var(--slab); fill: #f0bccb; }
+#print path { fill: none; stroke: #f0bccb; stroke-width: 1.5; opacity: .6; }
+#message { min-height: 52px; text-align: center; }
+#message b { display: block; font: 700 22px/1.2 var(--slab); }
+
+/* The rail, with the buttons and the score */
+#rail { background: var(--rail); padding: 14px 16px 16px; }
+#moves { display: flex; justify-content: center; gap: 10px; min-height: 52px; }
+#moves button { flex: 1; max-width: 170px; min-height: 52px; border: 0; border-radius: 26px; color: #fff; font-weight: 700; font-size: 18px; cursor: pointer; }
+#moves button:disabled { opacity: .35; cursor: default; }
+#next { background: #fff; color: #2a1218 !important; max-width: 280px !important; }
+kbd { font: inherit; font-size: 13px; font-weight: 400; opacity: .85; margin-left: 5px; }
+:focus-visible { outline: 3px solid #ffd3df; outline-offset: 3px; }
+aside :focus-visible { outline-color: var(--hit); }
+#score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px auto 0; max-width: 560px; color: #e9cfd6; font-size: 14px; line-height: 1.3; text-align: center; }
+#score b { display: block; color: #fff; font: 700 24px/1.2 var(--slab); }
+
+/* The agent's side */
+aside { padding: 20px 20px 28px; display: flex; flex-direction: column; gap: 20px; }
+h2 { font: 700 21px/1.2 var(--slab); }
+.soft { color: var(--soft); font-size: 14px; }
+#verdict p { margin-top: 6px; }
+label.toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--hit); }
+#values { width: 100%; border-collapse: collapse; margin-top: 12px; }
+#values th { font-weight: 400; font-size: 14px; color: var(--soft); text-align: right; padding: 0 0 4px 8px; }
+#values td { padding: 5px 0 5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+#values th:first-child, #values td:first-child { text-align: left; padding-left: 0; width: 76px; }
+#values .pick td { font-weight: 700; }
+.bar { position: relative; height: 18px; background: linear-gradient(var(--soft), var(--soft)) 50% 0 / 1px 100% no-repeat; }
+.bar i { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; }
+#map { display: grid; grid-template-columns: 30px repeat(10, minmax(0, 1fr)); gap: 2px; margin-top: 10px; font-size: 13px; text-align: center; }
+#map > * { height: 22px; line-height: 22px; border-radius: 3px; }
+#map span { color: var(--soft); }
+#map i { font-style: normal; font-weight: 700; color: #fff; background: var(--blank); }
+#map i.here { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); z-index: 1; }
+
+@media (min-width: 900px) {
+  main { grid-template-columns: minmax(0, 1fr) 420px; }
+  aside { padding: 24px 28px; }
+  #table { position: sticky; top: 0; height: 100vh; min-height: 660px; }
+  .cards { --card: clamp(98px, 17vh, 147px); }
+}
+@media (max-width: 480px) { #score b { font-size: 20px; } }
+@media (hover: none) { kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cards svg.new { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="table" aria-label="The table">
+    <header>
+      <h1>Blackjack trainer</h1>
+      <p>Play against the dealer. After each move, see what the trained agent would have done.</p>
+    </header>
+    <div id="felt">
+      <div class="seat">
+        <div class="total" id="dealer-total"></div>
+        <div class="cards" id="dealer-cards"></div>
+      </div>
+      <svg id="print" viewBox="0 0 520 62" role="img" aria-label="The dealer stops at 17 or more. A win pays 1, or 2 after a double.">
+        <path d="M10 8 Q260 62 510 8"/>
+        <path id="curve" d="M10 26 Q260 80 510 26" style="stroke:none"/>
+        <text text-anchor="middle"><textPath href="#curve" startOffset="50%">Dealer stops at 17. A win pays 1, or 2 after a double</textPath></text>
+      </svg>
+      <div class="seat">
+        <div class="cards" id="player-cards"></div>
+        <div class="total" id="player-total"></div>
+      </div>
+      <div id="message" aria-live="polite"></div>
+    </div>
+    <div id="rail">
+      <div id="moves">
+        <button id="stand" style="background:var(--stand)">Stand<kbd>S</kbd></button>
+        <button id="hit" style="background:var(--hit)">Hit<kbd>H</kbd></button>
+        <button id="double" style="background:var(--double)">Double<kbd>D</kbd></button>
+        <button id="next" hidden>Next hand<kbd>N</kbd></button>
+      </div>
+      <div id="score">
+        <div><b id="points">0</b>points after <span id="hands">0 hands</span></div>
+        <div><b id="lost">0.00</b>points lost to mistakes</div>
+        <div><b id="same">0/0</b>moves like the agent</div>
+      </div>
+    </div>
+  </section>
+
+  <aside aria-label="The agent">
+    <div id="verdict">
+      <h2 id="verdict-title">Make your first move</h2>
+      <p id="verdict-text">Then you'll see how much the agent expects to win or lose with each choice.</p>
+      <table id="values" hidden>
+        <thead><tr><th scope="col">Move</th><th></th><th scope="col">Agent</th><th scope="col">True</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="soft" id="values-note" hidden>Average points per hand. The agent learned its numbers by playing <span id="trained"></span> hands. The true ones come from the card odds.</p>
+    </div>
+    <label class="toggle"><input type="checkbox" id="show"> Show the agent's view before I move</label>
+    <div>
+      <h2>The agent's first moves</h2>
+      <p class="soft" id="map-text"></p>
+      <div id="map"></div>
+    </div>
+    <p class="soft">Points mix luck and skill. "Points lost to mistakes" counts only your decisions, so it stays at zero if you always choose the best move, even when you lose.</p>
+  </aside>
+</main>
+
+<script src="game.js"></script>
+<script src="agent.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const NAMES = ['stand', 'hit', 'double'], LETTERS = ['S', 'H', 'D'];
+const COLORS = ['var(--stand)', 'var(--hit)', 'var(--double)'];
+const CLOSE = 0.005;  // below this, two moves are worth almost the same
+const SUITS = ['\u2660', '\u2665', '\u2663', '\u2666'], RANKS = ['', 'A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'];
+const SPOTS = {  // where the symbols sit on each card
+  1: [[50, 70]], 2: [[50, 34], [50, 106]], 3: [[50, 34], [50, 70], [50, 106]],
+  4: [[32, 34], [68, 34], [32, 106], [68, 106]]
+};
+SPOTS[5] = [...SPOTS[4], [50, 70]];
+SPOTS[6] = [...SPOTS[4], [32, 70], [68, 70]];
+SPOTS[7] = [...SPOTS[6], [50, 52]];
+SPOTS[8] = [...SPOTS[7], [50, 88]];
+SPOTS[9] = [...SPOTS[4], [32, 58], [68, 58], [32, 82], [68, 82], [50, 70]];
+SPOTS[10] = [...SPOTS[9].slice(0, 8), [50, 46], [50, 94]];
+
+let player, dealer, bet, phase, choices, last = null, shown = { player: 0, dealer: 0 };
+const stats = { hands: 0, points: 0, lost: 0, moves: 0, same: 0 }, found = new Set();
+const pause = ms => new Promise(done => setTimeout(done, matchMedia('(prefers-reduced-motion: reduce)').matches ? ms / 3 : ms));
+const signed = (n, digits = 2) => (n < 0 ? '\u2212' : n > 0 ? '+' : '') + Math.abs(n).toFixed(digits);
+const cardName = value => (value === 1 ? 'an ace' : value === 8 ? 'an 8' : 'a ' + value);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function cardSvg(card, isNew) {
+  const css = isNew ? ' class="new"' : '';
+  if (!card) return `<svg viewBox="0 0 100 140"${css} role="img" aria-label="Hidden card"><defs><pattern id="back" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#1f3f7a"/><rect width="5" height="5" fill="#8fb1e8"/></pattern></defs><rect width="100" height="140" rx="9" fill="#fff"/><rect x="7" y="7" width="86" height="126" rx="5" fill="url(#back)"/></svg>`;
+  const suit = SUITS[card.suit], rank = RANKS[card.rank], ink = card.suit % 2 ? '#c4122f' : '#1c1417';
+  const corner = `<text x="12" y="21" font-size="${rank === 10 ? 16 : 19}" font-weight="700">${rank}</text><text x="12" y="36" font-size="15">${suit}</text>`;
+  const middle = card.rank > 10
+    ? `<rect x="24" y="22" width="52" height="96" rx="4" fill="${ink}" opacity=".1"/><rect x="24" y="22" width="52" height="96" rx="4" fill="none" stroke="${ink}" stroke-width="1.5"/><text x="50" y="76" font-size="46" font-weight="700">${rank}</text><text x="50" y="104" font-size="24">${suit}</text>`
+    : SPOTS[card.rank].map(([x, y]) => `<text x="${x}" y="${y}" dy=".35em" font-size="${card.rank === 1 ? 54 : 23}"${y > 70 ? ` transform="rotate(180 ${x} ${y})"` : ''}>${suit}</text>`).join('');
+  return `<svg viewBox="0 0 100 140"${css} role="img" aria-label="${rank}${suit}"><rect x=".5" y=".5" width="99" height="139" rx="9" fill="#fff" stroke="#b9a3aa"/><g fill="${ink}" text-anchor="middle" font-family="Georgia, serif">${corner}<g transform="rotate(180 50 70)">${corner}</g>${middle}</g></svg>`;
+}
+
+function showCards(who, cards) {
+  const box = $(who + '-cards');
+  box.style.setProperty('--lap', cards.length < 3 ? '-8px' : cards.length < 6 ? '46px' : '64px');
+  if (cards.length < 3) box.style.paddingLeft = '0'; else box.style.paddingLeft = '';
+  box.innerHTML = cards.map((card, i) => cardSvg(card, i >= shown[who])).join('');
+  shown[who] = cards.length;
+}
+
+function totalText(hand) {
+  const { total, ace } = score(hand);
+  return total > 21 ? `${total}, bust` : ace ? `${total} (ace counts as 11)` : `${total}`;
+}
+
+// What the agent and the answer key say about a situation
+function look(key, moves) {
+  const { agent, exact } = AGENT.states[key];
+  return { key, moves, agent, exact, agentMove: bestMove(agent, moves), bestMove: bestMove(exact, moves) };
+}
+
+function render() {
+  const hidden = phase === 'play';
+  showCards('dealer', hidden ? [dealer[0], null] : dealer);
+  showCards('player', player);
+  $('dealer-total').textContent = 'Dealer: ' + (hidden ? `${score([dealer[0]]).total} and a hidden card` : totalText(dealer));
+  $('player-total').textContent = 'You: ' + totalText(player) + (bet === 2 ? ', bet doubled' : '');
+  const moves = phase === 'play' ? allowedMoves(player) : [];
+  NAMES.forEach((name, move) => { $(name).hidden = phase === 'done'; $(name).disabled = !moves.includes(move); });
+  $('next').hidden = phase !== 'done';
+  $('points').textContent = signed(stats.points, 0);
+  $('hands').textContent = plural(stats.hands, 'hand');
+  $('lost').textContent = stats.lost.toFixed(2);
+  $('same').textContent = `${stats.same}/${stats.moves}`;
+  renderAgent();
+}
+
+function renderAgent() {
+  const peek = $('show').checked && phase === 'play';
+  const now = phase === 'play' ? look(situation(player, dealer), allowedMoves(player)) : null;
+  const view = peek ? now : last;
+  if (view) {
+    const [total, card, ace] = view.key.split(',').map(Number);
+    const hand = `${total}${ace ? ' with an ace' : ''} against ${cardName(card)}`;
+    const gap = view.exact[view.bestMove] - view.exact[view.agentMove];
+    let title, text;
+    if (peek) {
+      title = `The agent would ${NAMES[view.agentMove]}`;
+      text = `You have ${hand}.`;
+    } else {
+      title = view.move === view.agentMove ? 'Same move as the agent' : `The agent would ${NAMES[view.agentMove]}`;
+      text = `You chose to ${NAMES[view.move]} on ${hand}. `
+        + (view.cost === 0 ? "That's the best move."
+          : view.cost < CLOSE ? `It's almost as good as the best move, which is to ${NAMES[view.bestMove]}.`
+          : `The best move is to ${NAMES[view.bestMove]}. Yours costs ${view.cost.toFixed(2)} points on average.`);
+    }
+    if (gap >= CLOSE) text += ` The agent is wrong here: it's better to ${NAMES[view.bestMove]}.`;
+    $('verdict-title').textContent = title;
+    $('verdict-text').textContent = text;
+    const scale = Math.max(1, ...view.moves.map(m => Math.abs(view.agent[m])));
+    $('values').tBodies[0].innerHTML = view.moves.map(m => {
+      const v = view.agent[m], width = Math.abs(v) / scale * 50;
+      return `<tr${m === view.agentMove ? ' class="pick"' : ''}><td>${NAMES[m][0].toUpperCase() + NAMES[m].slice(1)}</td>`
+        + `<td style="width:99%"><div class="bar"><i style="width:${width}%;background:${COLORS[m]};${v < 0 ? 'right' : 'left'}:50%"></i></div></td>`
+        + `<td>${signed(v)}</td><td>${signed(view.exact[m])}</td></tr>`;
+    }).join('');
+  } else {
+    $('verdict-title').textContent = 'Make your first move';
+    $('verdict-text').textContent = "Then you'll see how much the agent expects to win or lose with each choice.";
+  }
+  $('values').hidden = $('values-note').hidden = !view;
+  renderMap((now || last || look(situation(player, dealer), [STAND, HIT])).key);
+}
+
+function renderMap(here) {
+  const ace = here.split(',')[2], cards = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1], all = $('show').checked;
+  $('map-text').textContent = `Hands ${ace === '1' ? 'with' : 'without'} an ace that counts as 11. `
+    + 'Your total is on the left, the dealer\u2019s card on top.'
+    + (all ? '' : ` Squares fill in as you play: ${found.size} of 260 found.`);
+  let html = '<span></span>' + cards.map(c => `<span>${c === 1 ? 'A' : c}</span>`).join('');
+  for (let total = 20; total >= (ace === '1' ? 12 : 4); total--) {
+    html += `<span>${total}</span>` + cards.map(card => {
+      const key = `${total},${card},${ace}`, open = all || found.has(key);
+      const move = bestMove(AGENT.states[key].agent, [STAND, HIT, DOUBLE]);
+      return `<i class="${key === here ? 'here' : ''}"${open ? ` style="background:${COLORS[move]}"` : ''}>${open ? LETTERS[move] : ''}</i>`;
+    }).join('');
+  }
+  $('map').innerHTML = html;
+}
+
+function say(title, text = '') {
+  $('message').innerHTML = '<b></b><span></span>';
+  $('message').firstChild.textContent = title;
+  $('message').lastChild.textContent = text;
+}
+
+// While you play: a short version of the agent's view, next to the cards
+function askMove() {
+  const before = choices[choices.length - 1];
+  let text = '';
+  if ($('show').checked) {
+    text = `The agent would ${NAMES[look(situation(player, dealer), allowedMoves(player)).agentMove]}.`;
+  } else if (before) {
+    text = before.move === before.agentMove ? 'Same move as the agent.'
+      : `On ${before.key.split(',')[0]}, the agent would ${NAMES[before.agentMove]}.`;
+  }
+  say('Your move', text);
+}
+
+async function deal() {
+  player = [draw(), draw()];
+  dealer = [draw(), draw()];
+  bet = 1; choices = []; phase = 'play'; shown = { player: 0, dealer: 0 };
+  askMove();
+  render();
+  if (score(player).total === 21) await dealerTurn('21, so you stand');
+}
+
+async function play(move) {
+  if (phase !== 'play' || !allowedMoves(player).includes(move)) return;
+  const view = look(situation(player, dealer), allowedMoves(player));
+  last = { ...view, move, cost: view.exact[view.bestMove] - view.exact[move] };
+  choices.push(last);
+  found.add(view.key);
+  stats.moves++;
+  stats.same += move === view.agentMove;
+  stats.lost += last.cost;
+
+  if (move === DOUBLE) bet = 2;
+  if (move !== STAND) player.push(draw());
+  const { total } = score(player);
+  if (total > 21) return finish();
+  if (move === HIT && total < 21) {
+    askMove();
+    return render();
+  }
+  await dealerTurn(move === HIT ? '21, so you stand' : 'Dealer plays');
+}
+
+async function dealerTurn(text) {
+  phase = 'dealer';
+  say(text);
+  shown.dealer = 1;
+  render();
+  await pause(700);
+  while (dealerDraws(dealer)) {
+    dealer.push(draw());
+    render();
+    await pause(700);
+  }
+  finish();
+}
+
+function finish() {
+  const reward = result(player, dealer, bet), cost = choices.reduce((sum, c) => sum + c.cost, 0);
+  const worst = choices.reduce((a, b) => (b.cost > a.cost ? b : a), choices[0]);
+  if (cost >= CLOSE) last = worst;
+  phase = 'done';
+  stats.hands++;
+  stats.points += reward;
+  const title = reward > 0 ? `You win ${plural(reward, 'point')}` : reward < 0 ? `You lose ${plural(-reward, 'point')}` : 'Draw';
+  say(title, !choices.length ? 'You were dealt 21, so there was nothing to decide.'
+    : cost < CLOSE ? (reward < 0 ? 'Good decisions, bad luck.' : 'Good decisions.')
+    : `${reward > 0 ? 'You got lucky: on' : 'On'} ${worst.key.split(',')[0]}, it was better to ${NAMES[worst.bestMove]}.`);
+  render();
+}
+
+NAMES.forEach((name, move) => $(name).addEventListener('click', () => play(move)));
+$('next').addEventListener('click', deal);
+$('show').addEventListener('change', () => {
+  if (phase === 'play') askMove();
+  renderAgent();
+});
+addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  const move = { s: STAND, h: HIT, d: DOUBLE }[event.key.toLowerCase()];
+  if (move !== undefined) play(move);
+  if (event.key.toLowerCase() === 'n' && phase === 'done') deal();
+});
+if (typeof AGENT === 'undefined' || typeof STAND === 'undefined') {
+  say('The game did not load', 'Open this page in a web browser, with game.js and agent.js in the same folder.');
+} else {
+  $('trained').textContent = AGENT.hands.toLocaleString('en-US');
+  deal();
+}
+}
+</script>
+</body>
+</html>

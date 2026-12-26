@@ -1,6 +1,8 @@
 """Checks for the game and both agents. A bug here would teach the wrong lesson."""
+import json
 import random
 from collections import Counter
+from pathlib import Path
 
 import blackjack
 from agent import MonteCarloAgent
@@ -169,6 +171,22 @@ def test_answer_key_matches_simulation():
         exact_reward = solve(policy, can_double)[0]
         simulated = blackjack.average_reward(policy, 200_000, can_double)
         assert abs(simulated - exact_reward) < 0.01
+
+
+def test_web_page_has_the_trained_agent():
+    text = (Path(__file__).parent / "web" / "agent.js").read_text(encoding="utf-8")
+    data = json.loads(text[text.index("{"):text.index("};") + 1])
+    answers = solve(can_double=True)[1]
+    assert len(data["states"]) == len(answers)
+
+    def web_policy(state, allowed):
+        total, card, ace = state
+        return max(allowed, key=data["states"][f"{total},{card},{int(ace)}"]["agent"].__getitem__)
+
+    assert abs(solve(web_policy, can_double=True)[0] - data["score"]) < 1e-5
+    for (total, card, ace), values in answers.items():
+        shown = data["states"][f"{total},{card},{int(ace)}"]["exact"]
+        assert max(abs(a - b) for a, b in zip(shown, values)) < 1e-4
 
 
 if __name__ == "__main__":

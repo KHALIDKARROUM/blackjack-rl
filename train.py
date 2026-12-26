@@ -3,6 +3,7 @@
 The agent is graded with the answer key in exact.py. Playing test hands works
 too, but their luck is bigger than the last improvements we want to see.
 """
+import json
 import random
 
 import charts
@@ -24,6 +25,23 @@ def closest_calls(agent, count=5):
         return best - second
 
     return sorted((s for s in agent.Q if min(agent.N[s]) > 0), key=gap)[:count]
+
+
+def save_for_web(agent, hands, path):
+    """Save what the agent learned, next to the true values, for the page in web/."""
+    score, _ = solve(agent.best_action, can_double=True)
+    answers = solve(can_double=True)[1]
+    rows = []
+    for total, dealer_card, usable_ace in sorted(answers):
+        state = (total, dealer_card, usable_ace)
+        values = {"agent": [round(v, 5) for v in agent.Q[state]],
+                  "exact": [round(v, 5) for v in answers[state]]}
+        rows.append(f'"{total},{dealer_card},{int(usable_ace)}": {json.dumps(values)}')
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write("// Made by train.py. Each list is the value of: stand, hit, double.\n"
+                   f'const AGENT = {{"hands": {hands}, "score": {score:.5f}, "states": {{\n'
+                   + ",\n".join(rows) + "\n}};\n"
+                   'if (typeof module !== "undefined") module.exports = AGENT;\n')
 
 
 if __name__ == "__main__":
@@ -52,3 +70,6 @@ if __name__ == "__main__":
     charts.learning_curve(points, baselines, "learning.png")
     charts.strategy(agent.best_action, "strategy.png", CAN_DOUBLE)
     print("\nSaved learning.png and strategy.png")
+    if CAN_DOUBLE:
+        save_for_web(agent, done, "web/agent.js")
+        print("Saved web/agent.js, used by the page web/index.html")

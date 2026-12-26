@@ -36,6 +36,12 @@ The first two results come from the simpler game, with only hit and stand. This 
 
 ![Average reward of Monte Carlo and Q-learning as they train on more hands](comparison_double.png)
 
+## Play it yourself
+
+Open [web/index.html](web/index.html) in a browser. You play against the dealer, and after each move the page shows what the trained agent would have done, and how much each move is worth.
+
+It also separates luck from skill: you see your points, and next to them the points you lost to mistakes. A good decision can still lose.
+
 ## How the agents learn
 
 For each situation (my total, the dealer's visible card, and whether I have an ace counted as 11), an agent keeps the average result of each move. It then plays the best one.
@@ -58,7 +64,7 @@ python train.py
 
 | Command | What it does | Time |
 |---|---|---|
-| `python train.py` | Trains the Monte Carlo agent and draws its charts | 30 seconds |
+| `python train.py` | Trains the Monte Carlo agent, draws its charts and updates the web page | 30 seconds |
 | `python compare.py` | Compares Monte Carlo and Q-learning with double down | 1 minute |
 | `python compare.py first` | Same comparison, with only hit and stand | 1 minute |
 | `python fading.py` | Tests three ways to explore | 1 minute |
@@ -75,6 +81,7 @@ Times are approximate, on a recent laptop.
 - [q_agent.py](q_agent.py): the Q-learning agent.
 - [exact.py](exact.py): the perfect strategy, used for grading.
 - [charts.py](charts.py): the drawing code.
+- [web/](web): the page where you can play. `node web/test_game.js` checks that it follows the same rules as the Python game.
 
 ## Rules used
 
