@@ -111,14 +111,24 @@ The game is simple enough to work out the perfect strategy from the card odds. T
 
 ## Run it
 
-You need Python 3.11 or later.
+You need Python 3.11 or later. Get the project:
 
 ```powershell
 git clone https://github.com/KHALIDKARROUM/blackjack-rl.git
 cd blackjack-rl
-pip install -r requirements.txt
-python train.py
 ```
+
+Then one command does everything:
+
+```powershell
+python run.py
+```
+
+It trains the agent while you watch its score improve, then opens the game in your browser so you can play against it. This takes about 30 seconds. If the libraries are missing, it first installs them in a `.venv` folder inside the project, so nothing else on your computer changes. On macOS or Linux, the command may be `python3 run.py`.
+
+To run the checks and all the experiments too, and draw every chart of this page again, use `python run.py all` (about 10 minutes).
+
+You can also run each part alone, after `pip install -r requirements.txt`:
 
 | Command | What it does | Time |
 |---|---|---|
@@ -138,6 +148,7 @@ Times are approximate, on a recent laptop.
 
 ## Files
 
+- [run.py](run.py): the one command that runs the project.
 - [blackjack.py](blackjack.py): the game.
 - [agent.py](agent.py): the Monte Carlo agent.
 - [q_agent.py](q_agent.py): the Q-learning agent.

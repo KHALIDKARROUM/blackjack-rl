@@ -20,3 +20,11 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python test_blackjack.py
       - run: node web/test_game.js
+  one-command:  # on a new computer, without the libraries
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python run.py
