@@ -10,6 +10,7 @@ given. The agent learns about all the bets from each hand, without exploring.
 What changes everything is the goal, which means the reward. Three agents learn
 from the same hands with three different rewards.
 """
+import json
 import os
 import random
 from concurrent.futures import ThreadPoolExecutor
@@ -99,6 +100,21 @@ def fixed_bets(seen):
     return np.repeat(np.where(good, BIG_BET, 1)[:, None], MOST_POINTS + 1, axis=1)
 
 
+def save_for_web(seen, rules, ends, path):
+    """Save the experience for the page in web/, which works out the bets from it."""
+    start = STARTS[-1]
+    data = {"hands": int(seen.sum()), "bets": BETS.tolist(), "results": RESULTS.tolist(),
+            "seen": seen.astype(int).tolist(), "start": start, "played": HANDS,
+            "broke": {name: round(float((ends[start, name] == 0).mean()), 4) for name in GOALS},
+            "example": {name: rules[name][:, start].tolist() for name in GOALS}}
+    lines = ",\n".join(f'"{key}": {json.dumps(value)}' for key, value in data.items())
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write("// Made by betting.py. seen: for each count from -5 to +5, how often each result\n"
+                   "// came. broke: the share of players who lost everything. example: the bets for\n"
+                   f"// {start} points, to check the page.\nconst BETTING = {{\n{lines}\n}};\n"
+                   'if (typeof module !== "undefined") module.exports = BETTING;\n')
+
+
 if __name__ == "__main__":
     Q = load_from_web("web/counting_agent.js")[0]
     with ThreadPoolExecutor((os.cpu_count() or 2) // 2 or 1) as pool:
@@ -132,4 +148,5 @@ if __name__ == "__main__":
 
     charts.betting(rows, grow[:, rows], {name: ends[STARTS[-1], name] for name in rules},
                    STARTS[-1], HANDS, "betting.png")
-    print("\nSaved betting.png")
+    save_for_web(seen, rules, ends, "web/bets.js")
+    print("\nSaved betting.png, and web/bets.js, used by the page web/index.html")

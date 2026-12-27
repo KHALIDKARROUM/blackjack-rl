@@ -277,6 +277,15 @@ def test_web_page_has_the_counting_agent():
     assert abs(counting.with_bets(results, bets)[0] - data["betScore"]) < 0.012
 
 
+def test_web_page_has_the_betting_agents():
+    data = read_agent("bets.js")
+    seen = np.array(data["seen"], float)
+    assert seen.shape == (2 * counting.LEVELS + 1, len(betting.RESULTS))
+    assert data["bets"] == betting.BETS.tolist() and data["results"] == betting.RESULTS.tolist()
+    for name, goal in betting.GOALS.items():
+        assert betting.learn_bets(seen, goal)[:, data["start"]].tolist() == data["example"][name]
+
+
 def test_web_page_has_the_trained_agent():
     data = read_agent("agent.js")
     answers = solve(can_double=True)[1]

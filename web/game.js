@@ -82,9 +82,37 @@ function blackjackResult(player, dealer, bet) {
   return mine && theirs ? 0 : mine ? 1.5 * bet : -bet;
 }
 
+// How much to bet. Each goal is a reward for going from some points to other points,
+// the same as in betting.py.
+const GOALS = {
+  'Win the most points': (before, after) => after - before,
+  'Make points grow': (before, after) => Math.log(after / before),
+  'Be careful': (before, after) => 1 - before / after
+};
+
+// The average reward of a bet, over all the hands seen at this count
+function betValue(goal, bet, points, seen, results) {
+  const hands = seen.reduce((sum, times) => sum + times, 0);
+  return seen.reduce((sum, times, i) =>
+    sum + times / hands * GOALS[goal](points, Math.max(points + bet * results[i], 0.5)), 0);
+}
+
+// The best bet for a goal. For more than 1, keep something even after a lost double.
+function bestBet(goal, points, perDeck, { bets, seen, results }) {
+  const whole = Math.min(Math.floor(points), 20000);
+  let best = 1, highest = -Infinity;
+  for (const bet of bets) {
+    if (bet > 1 && whole <= 2 * bet) continue;
+    const value = betValue(goal, bet, whole, seen[perDeck + 5], results);
+    if (value > highest) [best, highest] = [bet, value];
+  }
+  return best;
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     STAND, HIT, DOUBLE, draw, score, allowedMoves, dealerDraws, result, situation, bestMove,
-    newDeck, drawFrom, countCard, shuffleIfNeeded, countPerDeck, blackjackResult
+    newDeck, drawFrom, countCard, shuffleIfNeeded, countPerDeck, blackjackResult,
+    GOALS, betValue, bestBet
   };
 }

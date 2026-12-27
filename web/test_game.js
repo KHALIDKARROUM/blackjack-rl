@@ -2,10 +2,11 @@
 const assert = require('assert');
 const {
   STAND, HIT, DOUBLE, draw, score, allowedMoves, dealerDraws, result, situation, bestMove,
-  newDeck, drawFrom, countCard, shuffleIfNeeded, countPerDeck, blackjackResult
+  newDeck, drawFrom, countCard, shuffleIfNeeded, countPerDeck, blackjackResult, GOALS, bestBet
 } = require('./game.js');
 const AGENT = require('./agent.js');
 const COUNTING_AGENT = require('./counting_agent.js');
+const BETTING = require('./bets.js');
 const hand = (...ranks) => ranks.map(rank => ({ rank, suit: 0 }));
 
 // Scores
@@ -47,6 +48,17 @@ assert.strictEqual(blackjackResult(hand(1, 13), hand(10, 9), 8), 12);
 assert.strictEqual(blackjackResult(hand(1, 13), hand(1, 10), 8), 0);
 assert.strictEqual(blackjackResult(hand(10, 9), hand(1, 10), 8), -8);
 assert.strictEqual(blackjackResult(hand(10, 9), hand(10, 9), 8), null);
+
+// The page finds the same bets as betting.py, and always keeps enough points for a double
+for (const goal of Object.keys(GOALS)) {
+  for (let perDeck = -5; perDeck <= 5; perDeck++) {
+    assert.strictEqual(bestBet(goal, BETTING.start, perDeck, BETTING), BETTING.example[goal][perDeck + 5]);
+    for (const points of [1, 2, 5, 17, 129]) {
+      const bet = bestBet(goal, points, perDeck, BETTING);
+      assert(bet === 1 || 2 * bet < points);
+    }
+  }
+}
 
 // Every situation has numbers for the agents and the answer key
 assert.strictEqual(Object.keys(AGENT.states).length, 280);
