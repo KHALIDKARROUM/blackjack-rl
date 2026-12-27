@@ -1,0 +1,147 @@
+"""Step 9: a small neural network instead of a table.
+
+The table in counting.py learns each situation alone. What it learns about 16
+against a 10 with a count of +2 says nothing about the same hand with +3. A
+network computes the values from a description of the situation, so similar
+situations share what they learn.
+
+Both agents play the same way and count cards. The only difference is where
+the values come from. The network is written with numpy only, to see how it works.
+"""
+import os
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")  # each run uses one core; set before numpy loads
+import time
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+
+import charts
+import exact
+from counting import LEVELS, PLAYED, average, new_deck, new_table, test, train
+
+HIDDEN = 32     # neurons in the hidden layer
+RATE = 0.0005   # size of each learning step
+STEPS = 100     # learning steps after each round of hands
+ROUND = 1.2     # each round makes the total number of hands 20% bigger
+
+AGENTS = ["Neural network", "Table"]
+CHECKPOINTS = [30_000, 100_000, 300_000, 1_000_000, 3_000_000, 10_000_000, 30_000_000]
+SHOWN = 1_000_000  # for the example of 16 against a 10
+RUNS = 4
+
+# Every situation, as [count level, total, dealer card, ace], like the tables
+SITUATIONS = np.array([(level, total, card, int(ace)) for level in range(2 * LEVELS + 1)
+                       for total, card, ace in sorted(exact.solve()[1])])
+CELLS = tuple(SITUATIONS.T)
+
+
+def describe():
+    """What the network sees: the count, the ace, then 1 for the right total and card."""
+    level, total, card, ace = CELLS
+    inputs = [(level - LEVELS) / LEVELS, ace]
+    inputs += [card == c for c in range(1, 11)] + [total == t for t in range(4, 22)]
+    return np.array(inputs, np.float32).T
+
+
+class Network:
+    """inputs -> 32 hidden neurons -> the value of stand, hit and double."""
+
+    def __init__(self, seed):
+        rng = np.random.default_rng(seed)
+        self.inputs = describe()
+        size = self.inputs.shape[1]
+        self.weights = [  # the numbers it learns: two layers, each with its constants
+            rng.normal(0, (2 / size) ** 0.5, (size, HIDDEN)).astype(np.float32),
+            np.zeros(HIDDEN, np.float32),
+            rng.normal(0, 0.1 * (2 / HIDDEN) ** 0.5, (HIDDEN, 3)).astype(np.float32),
+            np.zeros(3, np.float32),
+        ]
+        self.steps = 0
+        self.mean = [np.zeros_like(w) for w in self.weights]
+        self.square = [np.zeros_like(w) for w in self.weights]
+
+    def forward(self):
+        first, first_constant, second, second_constant = self.weights
+        hidden = np.maximum(self.inputs @ first + first_constant, 0)  # negative becomes 0
+        return hidden, hidden @ second + second_constant
+
+    def gradients(self, results, tries):
+        """How the error changes with each weight, working back from the output."""
+        hidden, values = self.forward()
+        error = 2 * tries * (values - results) / tries.sum()  # common situations count more
+        back = (error @ self.weights[2].T) * (hidden > 0)
+        return [self.inputs.T @ back, back.sum(0), hidden.T @ error, error.sum(0)]
+
+    def learn(self, results, tries, rate):
+        """One small step for every weight, towards a smaller error (the Adam method)."""
+        self.steps += 1
+        for weight, gradient, mean, square in zip(
+                self.weights, self.gradients(results, tries), self.mean, self.square):
+            mean += 0.1 * (gradient - mean)
+            square += 0.001 * (gradient ** 2 - square)
+            weight -= (rate * mean / (1 - 0.9 ** self.steps)
+                       / (np.sqrt(square / (1 - 0.999 ** self.steps)) + 1e-8))
+
+
+def one_run(job):
+    """Train one agent. Returns its scores, 16 against a 10 by count, and its training time."""
+    name, seed = job
+    # The average result and the number of tries. The table plays with these averages.
+    # The network learns from them: it is the same as learning again from every past hand.
+    averages, tries = new_table(LEVELS), new_table(LEVELS)
+    network = Network(seed) if name == "Neural network" else None
+    policy = new_table(LEVELS) if network else averages
+    train(0, 1, policy, new_table(LEVELS), new_table(LEVELS),
+          *new_deck(1), LEVELS, PLAYED[1])  # compile now, so that it is not in the training time
+    cards, deck = new_deck(1)
+    done, rounds, seconds, scores, gaps = 0, 0, 0.0, [], {}
+
+    for target in CHECKPOINTS:
+        start = time.perf_counter()
+        while done < target:
+            hands = min(target, max(2_000, int(done * ROUND))) - done
+            train(1_000 * seed + rounds, hands, policy, averages, tries,
+                  cards, deck, LEVELS, PLAYED[1])
+            done += hands
+            rounds += 1
+            if network:
+                results, weight = (t[CELLS].astype(np.float32) for t in (averages, tries))
+                for step in range(STEPS):
+                    network.learn(results, weight, RATE * (1 - 0.9 * step / STEPS))
+                policy[CELLS] = network.forward()[1]
+        seconds += time.perf_counter() - start
+        stand, hit, _ = policy[:, 16, 10, 0].T
+        gaps[target] = stand - hit
+        scores.append((average(test(10_000, 5_000_000, 2, policy, 1)), seconds))
+    return scores, gaps
+
+
+if __name__ == "__main__":
+    jobs = [(name, seed) for name in AGENTS for seed in range(1, RUNS + 1)]
+    with ProcessPoolExecutor(min(len(jobs), (os.cpu_count() or 2) // 2 or 1)) as pool:
+        runs = dict(zip(jobs, pool.map(one_run, jobs)))
+    curves = {name: [[score for score, _ in runs[name, seed][0]] for seed in range(1, RUNS + 1)]
+              for name in AGENTS}
+    seconds = {name: np.mean([[s for _, s in runs[name, seed][0]]
+                              for seed in range(1, RUNS + 1)], axis=0) for name in AGENTS}
+
+    print(f"Numbers to learn: {sum(w.size for w in Network(0).weights):,} in the network, "
+          f"{3 * len(SITUATIONS):,} in the table")
+    print(f"\nOne deck, always betting 1. Average result per hand, mean of {RUNS} runs")
+    print(f"{'hands trained':>13}" + "".join(f"{name:>16}{'time':>7}" for name in AGENTS))
+    for i, hands in enumerate(CHECKPOINTS):
+        print(f"{hands:>13,}" + "".join(
+            f"{np.mean([run[i] for run in curves[name]]):>+16.4f}{seconds[name][i]:>6.1f}s"
+            for name in AGENTS))
+
+    # The best estimate we have: the mean of the tables after the longest training
+    truth = np.mean([runs["Table", seed][1][CHECKPOINTS[-1]]
+                     for seed in range(1, RUNS + 1)], axis=0)
+    gaps = {name: [runs[name, seed][1][SHOWN] for seed in range(1, RUNS + 1)] for name in AGENTS}
+    print(f"\n16 against a 10 after {SHOWN:,} hands: mean error on (stand - hit)")
+    for name in AGENTS:
+        print(f"{name:<15} {np.mean(np.abs(np.array(gaps[name]) - truth)):.3f}")
+
+    charts.network(CHECKPOINTS, curves, gaps, truth, "network.png")
+    print("\nSaved network.png")

@@ -54,11 +54,32 @@ The agents were trained on 30 million hands, 4 times each. The bets were learned
 
 1. **The count tells you when to bet more.** The next hand is worth -0.034 when the count is very low, and +0.031 when it is very high. It is positive for about a third of the hands.
 2. **More information needs more practice.** With the count, there are 11 times more situations to learn. After 1 million hands, the agent that counts is much worse (-0.0168 against -0.0066). It needs about 10 million hands to catch up.
-3. **The count decides the hard 16 against a 10.** At zero, hitting and standing are worth the same. On average, the 4 agents learned to hit below zero and to stand above zero.
+3. **The count decides the hard 16 against a 10.** When the count is close to zero, hitting and standing are worth almost the same. On average, the 4 agents learned to hit when it is lower and to stand when it is higher.
 4. **Luck stays bigger than the advantage for a long time.** The agent that wins on average is ahead only 57% of the time after 1,000 hands, and 96% after 100,000.
 5. **The number of decks matters.** With six decks, the count moves less. With the same training and the same bets, the agent still loses a little (-0.003).
 
 ![Learning with and without the count, and the value of the next hand for each count](counting.png)
+
+## Can a neural network learn from fewer hands?
+
+**Yes, about 10 times fewer. But it does not save computing time here.**
+
+The table learns each situation alone. What it learns about 16 against a 10 with a count of +2 says nothing about the same hand with +3. [network.py](network.py) replaces it with a small neural network, written with numpy only. It computes the values from a description of the situation, so similar situations share what they learn.
+
+Both agents count cards, play with one deck and always bet 1. The scores are the average of 4 runs:
+
+| Hands trained | Neural network | Table |
+|---:|---:|---:|
+| 100,000 | **-0.0100** | -0.0696 |
+| 1,000,000 | **-0.0047** | -0.0168 |
+| 10,000,000 | **-0.0037** | -0.0046 |
+| 30,000,000 | -0.0033 | -0.0033 |
+
+1. **Sharing saves hands.** After 1 million hands, the network plays as well as the table after 10 million. It has 1,091 numbers to learn, against 9,240 for the table.
+2. **With enough hands, the table catches up.** After 30 million hands, the two scores are the same.
+3. **Hands are cheap here, so the table is still a good choice.** To reach -0.0047, the network needs about 6.5 seconds and the table about 3. A network is worth it when each try is slow or expensive, or when there are too many situations for a table.
+
+![Learning with a network and with a table, and their answers for 16 against a 10](network.png)
 
 ## Play it yourself
 
@@ -95,8 +116,9 @@ python train.py
 | `python counting.py` | Trains the agent that counts cards, with one deck | 1 minute |
 | `python counting.py 6` | Same, with six decks | 1 minute |
 | `python experiments.py` | Shows what happens without exploration, with less data, or without the dealer's card | 2 minutes |
+| `python network.py` | Compares a neural network with the table, with one deck | 1 minute |
 | `python baseline.py` | Scores the simple players | 10 seconds |
-| `python test_blackjack.py` | Checks the games and the agents | 20 seconds |
+| `python test_blackjack.py` | Checks the games and the agents | 30 seconds |
 
 Times are approximate, on a recent laptop.
 
@@ -106,6 +128,7 @@ Times are approximate, on a recent laptop.
 - [agent.py](agent.py): the Monte Carlo agent.
 - [q_agent.py](q_agent.py): the Q-learning agent.
 - [counting.py](counting.py): the real deck, and the agent that counts cards.
+- [network.py](network.py): the neural network, and its comparison with the table.
 - [exact.py](exact.py): the perfect strategy, used for grading.
 - [charts.py](charts.py): the drawing code.
 - [web/](web): the page where you can play. `node web/test_game.js` checks that it follows the same rules as the Python game.

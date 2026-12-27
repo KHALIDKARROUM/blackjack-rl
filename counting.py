@@ -130,13 +130,17 @@ def shuffle_if_needed(cards, deck, played):
 
 
 @njit(nogil=True)
-def train(seed, hands, Q, N, cards, deck, levels, played):
-    """Monte Carlo: play a hand, then move each value towards the real result."""
+def train(seed, hands, policy, Q, N, cards, deck, levels, played):
+    """Monte Carlo: play a hand, then move each value towards the real result.
+
+    The moves come from the `policy` table. It is Q itself for an agent that
+    follows its own averages.
+    """
     random.seed(seed)
     decisions = np.zeros((22, 5), np.int64)
     for _ in range(hands):
         shuffle_if_needed(cards, deck, played)
-        reward, made = play_hand(cards, deck, levels, Q, True, decisions)
+        reward, made = play_hand(cards, deck, levels, policy, True, decisions)
         for i in range(made):
             level, total, dealer_card, ace, move = decisions[i]
             q, n = Q[level, total, dealer_card, ace], N[level, total, dealer_card, ace]
@@ -190,7 +194,7 @@ def one_run(job):
     levels, seed, decks = job
     Q, N, scores, done = new_table(levels), new_table(levels), [], 0
     for step, target in enumerate(CHECKPOINTS):
-        train(100 * seed + step, target - done, Q, N, *new_deck(decks), levels, PLAYED[decks])
+        train(100 * seed + step, target - done, Q, Q, N, *new_deck(decks), levels, PLAYED[decks])
         done = target
         # Everybody is graded with the same seeds, never used for training
         scores.append(average(test(10_000, TEST_HANDS, TEST_PARTS, Q, decks)))

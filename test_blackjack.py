@@ -4,8 +4,11 @@ import random
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
+
 import blackjack
 import counting
+import network
 from agent import MonteCarloAgent
 from blackjack import ALL_MOVES, BASIC_MOVES, DOUBLE, HIT, STAND, Hand, draw, play, score
 from exact import solve
@@ -200,6 +203,41 @@ def test_high_count_is_good_for_the_player():
     results = counting.results_by_count(1, 4_000_000, counting.book_table(),
                                         *counting.new_deck(1), 0, 0.5)
     assert counting.average(results[8:]) > 0.01 and counting.average(results[:3]) < -0.01
+
+
+def test_network_gradients_are_right():
+    """Move one weight a little: the error must change as the gradient says.
+
+    The step is tiny so that no neuron switches on or off, which would bend the error.
+    """
+    rng = np.random.default_rng(1)
+    net = network.Network(1)
+    net.inputs = net.inputs.astype(float)
+    net.weights = [w.astype(float) for w in net.weights]
+    results, tries = rng.normal(size=(len(net.inputs), 3)), rng.random((len(net.inputs), 3))
+
+    def error():
+        return (tries * (net.forward()[1] - results) ** 2).sum() / tries.sum()
+
+    for weight, gradient in zip(net.weights, net.gradients(results, tries)):
+        for _ in range(10):
+            place = tuple(rng.integers(size) for size in weight.shape)
+            original = weight[place]
+            weight[place] = original + 1e-7
+            higher = error()
+            weight[place] = original - 1e-7
+            change = (higher - error()) / 2e-7
+            weight[place] = original
+            assert abs(change - gradient[place]) < 1e-7
+
+
+def test_network_needs_fewer_hands_than_the_table():
+    network.CHECKPOINTS, original = [100_000], network.CHECKPOINTS
+    try:
+        scores = {name: network.one_run((name, 1))[0][0][0] for name in network.AGENTS}
+    finally:
+        network.CHECKPOINTS = original
+    assert scores["Neural network"] > scores["Table"] + 0.03
 
 
 def test_web_page_has_the_trained_agent():

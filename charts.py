@@ -131,6 +131,46 @@ def counting(hands, curves, book, values, bets, path):
     plt.close(fig)
 
 
+def network(hands, curves, gaps, truth, path):
+    """Left: learning with a network and with a table. Right: 16 against a 10, for each count."""
+    fig, (left, right) = plt.subplots(1, 2, figsize=(13, 5), dpi=150)
+    left.set_xscale("log")
+    left.set_xlim(hands[0] * 0.8, hands[-1] * 1.3)
+    draw_runs(left, hands, curves)
+    left.set_title("The network needs far fewer hands",
+                   loc="left", fontsize=14, weight="bold", pad=14)
+    left.legend(loc="lower right", frameon=False)
+    style_hands_axes(left)
+    left.set_ylabel("Average result per hand, always betting 1", color=SOFT_INK)
+
+    top = len(truth) // 2
+    counts = range(-top, top + 1)
+    for color, (name, runs) in zip((BLUE, ORANGE), gaps.items()):
+        for i, run in enumerate(runs):
+            right.plot(counts, run, color=color, linewidth=1.5, alpha=0.8,
+                       zorder=3 if color == BLUE else 2,
+                       label=f"{name}, {len(runs)} runs" if i == 0 else None)
+    right.plot(counts, truth, color=INK, linewidth=2, dashes=(4, 3), zorder=4,
+               label="Mean of the tables after 30 million hands")
+    right.axhline(0, color=SOFT_INK, linewidth=1)
+    low, high = right.get_ylim()
+    right.set_ylim(low, high + 0.3 * (high - low))  # room for the legend
+    right.set_title("After 1 million hands, the table's answers still jump",
+                    loc="left", fontsize=14, weight="bold", pad=14)
+    right.set_xlabel("Count per deck left, for a hard 16 against a 10", color=SOFT_INK)
+    right.set_ylabel("Value of standing minus value of hitting", color=SOFT_INK)
+    right.set_xticks(list(counts), [f"{c:+d}".replace("-", "\u2212") if c else "0" for c in counts])
+    right.grid(axis="y", color=GRID, linewidth=1)
+    right.set_axisbelow(True)
+    right.tick_params(colors=SOFT_INK, length=0)
+    for spine in right.spines.values():
+        spine.set_visible(False)
+    right.legend(loc="upper left", frameon=False)
+    fig.tight_layout(w_pad=4)
+    fig.savefig(path, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def strategy(policy, path, can_double=False):
     """Draw the learned first move. Without doubling, below 12 is always a hit."""
     moves = ALL_MOVES if can_double else BASIC_MOVES
