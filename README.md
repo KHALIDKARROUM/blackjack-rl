@@ -1,14 +1,33 @@
 # Blackjack RL
 
-**When should you hit, stand, or double your bet?** Two agents learn the answer by playing, without ever being told the card odds.
+[![CI](https://github.com/KHALIDKARROUM/blackjack-rl/actions/workflows/ci.yml/badge.svg)](https://github.com/KHALIDKARROUM/blackjack-rl/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-This is a small project to understand reinforcement learning: Monte Carlo methods, Q-learning, and decisions under uncertainty. The code is plain Python, with no RL library.
+**When should you hit, stand, or double your bet?** The agents in this project learn the answer by playing, without ever being told the card odds.
 
-![First move learned by the Monte Carlo agent, for each total and dealer card](strategy.png)
+It is a small project to understand reinforcement learning (RL): Monte Carlo methods, Q-learning, card counting, and a small neural network. The code is plain Python, with no RL library.
+
+- **The agents almost reach perfect play.** After 1 million hands, they lose 0.035 per hand on average, against 0.034 for the best possible strategy.
+- **Counting cards can beat the dealer.** With one deck, an agent that counts and bets 1 or 8 wins 0.03 per hand on average.
+- **A neural network learns from about 10 times fewer hands** than a table, but it does not save computing time here.
+- **You can [play too](https://khalidkarroum.github.io/blackjack-rl/web/)**, and compare each of your moves with the trained agent.
+
+## Play it yourself
+
+![The page during a game: the cards on the left, and what the agent thinks of each move on the right](page.png)
+
+**[Play it online](https://khalidkarroum.github.io/blackjack-rl/web/)**, or download the project and open `web/index.html` in a browser. There is nothing to install. You play against the dealer, and after each move the page shows what the trained agent would have done, and how much each move is worth.
+
+It also separates luck from skill: you see your points, and next to them the points you lost to mistakes. A good decision can still lose. The page uses the simpler game, with an endless deck.
 
 ## Main results
 
-Average reward per hand (win = 1, draw = 0, loss = -1, and twice as much after a double). The two agents were trained on 1 million hands, and their scores are the average of 8 runs.
+This is what the Monte Carlo agent learned to do on its first move:
+
+![First move learned by the Monte Carlo agent, for each total and dealer card](strategy.png)
+
+Average reward per hand (win = 1, draw = 0, loss = -1, and twice as much after a double). Two agents, Monte Carlo and Q-learning, were trained on 1 million hands, and their scores are the average of 8 runs.
 
 | Player | Hit and stand only | With double down |
 |---|---:|---:|
@@ -81,12 +100,6 @@ Both agents count cards, play with one deck and always bet 1. The scores are the
 
 ![Learning with a network and with a table, and their answers for 16 against a 10](network.png)
 
-## Play it yourself
-
-Open [web/index.html](web/index.html) in a browser. You play against the dealer, and after each move the page shows what the trained agent would have done, and how much each move is worth.
-
-It also separates luck from skill: you see your points, and next to them the points you lost to mistakes. A good decision can still lose. The page uses the simpler game, with an endless deck.
-
 ## How the agents learn
 
 For each situation (my total, the dealer's visible card, and whether I have an ace counted as 11), an agent keeps the average result of each move. It then plays the best one.
@@ -98,12 +111,12 @@ The game is simple enough to work out the perfect strategy from the card odds. T
 
 ## Run it
 
-Tested with Python 3.14 on Windows.
+You need Python 3.11 or later.
 
 ```powershell
 git clone https://github.com/KHALIDKARROUM/blackjack-rl.git
 cd blackjack-rl
-pip install numpy matplotlib numba
+pip install -r requirements.txt
 python train.py
 ```
 
@@ -119,6 +132,7 @@ python train.py
 | `python network.py` | Compares a neural network with the table, with one deck | 1 minute |
 | `python baseline.py` | Scores the simple players | 10 seconds |
 | `python test_blackjack.py` | Checks the games and the agents | 30 seconds |
+| `node web/test_game.js` | Checks that the page follows the same rules (needs Node.js) | A few seconds |
 
 Times are approximate, on a recent laptop.
 
@@ -131,7 +145,7 @@ Times are approximate, on a recent laptop.
 - [network.py](network.py): the neural network, and its comparison with the table.
 - [exact.py](exact.py): the perfect strategy, used for grading.
 - [charts.py](charts.py): the drawing code.
-- [web/](web): the page where you can play. `node web/test_game.js` checks that it follows the same rules as the Python game.
+- [web/](web): the page where you can play.
 
 ## Rules used
 
@@ -142,3 +156,9 @@ Times are approximate, on a recent laptop.
 - After a double, you get exactly one card and your turn ends.
 - A win pays 1, with no bonus for a blackjack.
 - In `counting.py`, a blackjack pays 1.5. If the dealer has one, the hand ends before you play.
+
+This project is for learning. It is not advice to gamble: even the agent that counts cards needs many thousands of hands before luck stops hiding its small advantage.
+
+## License
+
+[MIT](LICENSE)
