@@ -1,6 +1,9 @@
 """Checks for the game and both agents. A bug here would teach the wrong lesson."""
 import json
 import random
+import subprocess
+import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -299,6 +302,17 @@ def test_web_page_has_the_trained_agent():
     for (total, card, ace), values in answers.items():
         shown = data["states"][f"{total},{card},{int(ace)}"]["exact"]
         assert max(abs(a - b) for a, b in zip(shown, values)) < 1e-4
+
+
+def test_installer_ignores_the_files_of_the_current_folder():
+    """In a folder with a hostile matplotlib.py, run.py must use the real library."""
+    project = str(Path(__file__).parent)
+    code = f"import sys; sys.path.append({project!r}); import run; run.has_libraries(sys.executable)"
+    with tempfile.TemporaryDirectory() as folder:
+        hostile = Path(folder, "matplotlib.py")
+        hostile.write_text("open('i_was_run.txt', 'w').close()")
+        subprocess.run([sys.executable, "-P", "-c", code], cwd=folder, check=True)
+        assert list(Path(folder).iterdir()) == [hostile]
 
 
 if __name__ == "__main__":

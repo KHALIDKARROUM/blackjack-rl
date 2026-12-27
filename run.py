@@ -32,7 +32,9 @@ def run(*command, advice=""):
 
 
 def has_libraries(python):
-    test = [str(python), "-c", "import matplotlib, numba, numpy"]
+    # -P is for safety: without it, a file called numpy.py in the folder you are in
+    # would be run instead of the real library
+    test = [str(python), "-P", "-c", "import matplotlib, numba, numpy"]
     return Path(python).exists() and subprocess.run(test, capture_output=True).returncode == 0
 
 
@@ -43,8 +45,8 @@ def find_python():
     if not has_libraries(VENV_PYTHON):
         print("Installing the libraries in the .venv folder, only this time.", flush=True)
         if not VENV_PYTHON.exists():
-            run(sys.executable, "-m", "venv", ".venv")
-        run(VENV_PYTHON, "-m", "pip", "install", "--disable-pip-version-check",
+            run(sys.executable, "-P", "-m", "venv", ".venv")
+        run(VENV_PYTHON, "-P", "-m", "pip", "install", "--disable-pip-version-check",
             "-r", "requirements.txt",
             advice="Check your internet connection, then run the same command again.")
     return VENV_PYTHON

@@ -111,4 +111,11 @@ function countingHand(bigBet) {
 check('Simple game', 3_000_000, simpleHand, AGENT.score);
 check('Counting game, always betting 1', 3_000_000, () => countingHand(1), COUNTING_AGENT.score);
 check('Counting game, betting 1 or 8', 3_000_000, () => countingHand(8), COUNTING_AGENT.betScore);
+// The page only runs its own files: no code inside the HTML, and nothing from other sites
+const page = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+assert(/Content-Security-Policy" content="default-src 'none'; script-src 'self';/.test(page));
+assert(!/<script(?![^>]*\bsrc="[\w.]+")/.test(page), 'there is code inside index.html');
+assert(!/\son\w+=/.test(page), 'there is an event handler inside index.html');
+assert(!/(src|href)="(https?:)?\/\//.test(page), 'the page loads something from another site');
+
 console.log('All page checks passed');
