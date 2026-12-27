@@ -82,6 +82,54 @@ function blackjackResult(player, dealer, bet) {
   return mine && theirs ? 0 : mine ? 1.5 * bet : -bet;
 }
 
+// How many cards of each value, from ace to 10, the player has not seen
+function cardsLeft(deck, hiddenCard) {
+  const left = Array(10).fill(0);
+  for (const { rank } of deck.cards.slice(0, deck.left)) left[Math.min(rank, 10) - 1]++;
+  if (hiddenCard) left[Math.min(hiddenCard.rank, 10) - 1]++;
+  return left;
+}
+
+// Is each card value more or less common than in a full deck? 0 means the same.
+function compareWithFull(left) {
+  const number = left.reduce((sum, n) => sum + n, 0);
+  return left.map((n, i) => 10 * (n / number - (i === 9 ? 16 : 4) / 52));
+}
+
+// One layer of a neural network: each result adds up the inputs, each with its own weight
+function layer(inputs, table, constants) {
+  const outputs = [...constants];
+  inputs.forEach((input, i) => {
+    if (input) for (let j = 0; j < outputs.length; j++) outputs[j] += input * table[i][j];
+  });
+  return outputs;
+}
+
+// The agent that sees every card, the same as in deep.py: the value of stand, hit and double.
+// It is the mean of a few networks. deckNow comes from compareWithFull.
+function think({ networks }, total, dealerCard, ace, deckNow) {
+  const inputs = [...Array(28).fill(0), ...deckNow], positive = n => Math.max(n, 0);
+  inputs[total - 4] = inputs[16 + dealerCard] = 1;
+  inputs[27] = ace;
+  const answers = networks.map(([table1, constants1, table2, constants2, table3, constants3]) => {
+    const first = layer(inputs, table1, constants1).map(positive);
+    const second = layer(first, table2, constants2).map(positive);
+    return layer(second, table3, constants3);
+  });
+  return [STAND, HIT, DOUBLE].map(move => answers.reduce((sum, values) => sum + values[move], 0) / answers.length);
+}
+
+// Why does this agent prefer one move to another? Ask it again as if one card value were as
+// common as in a full deck. The value that changes its answer the most is the main reason.
+function mainReason(agent, total, dealerCard, ace, deckNow, move, other) {
+  const gap = cards => {
+    const values = think(agent, total, dealerCard, ace, cards);
+    return values[move] - values[other];
+  };
+  const without = deckNow.map((_, i) => gap(deckNow.map((n, j) => (j === i ? 0 : n))));
+  return without.indexOf(Math.min(...without)) + 1;
+}
+
 // How much to bet. Each goal is a reward for going from some points to other points,
 // the same as in betting.py.
 const GOALS = {
@@ -113,6 +161,6 @@ if (typeof module !== "undefined") {
   module.exports = {
     STAND, HIT, DOUBLE, draw, score, allowedMoves, dealerDraws, result, situation, bestMove,
     newDeck, drawFrom, countCard, shuffleIfNeeded, countPerDeck, blackjackResult,
-    GOALS, betValue, bestBet
+    cardsLeft, compareWithFull, think, mainReason, GOALS, betValue, bestBet
   };
 }

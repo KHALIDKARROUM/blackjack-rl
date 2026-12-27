@@ -2,3 +2,6 @@
 *.png binary
 *.jpg binary
 web/agent.js linguist-generated
+web/bets.js linguist-generated
+web/counting_agent.js linguist-generated
+web/deep.js linguist-generated

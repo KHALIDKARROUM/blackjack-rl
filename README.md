@@ -6,22 +6,23 @@
 
 **When should you hit, stand, or double your bet?** The agents in this project learn the answer by playing, without ever being told the card odds.
 
-It is a small project to understand reinforcement learning (RL): Monte Carlo methods, Q-learning, card counting, and a small neural network. The code is plain Python, with no RL library.
+It is a small project to understand reinforcement learning (RL): Monte Carlo methods, Q-learning, card counting, and neural networks. The code is plain Python, with no RL library.
 
 - **The agents almost reach perfect play.** After 1 million hands, they lose 0.035 per hand on average, against 0.034 for the best possible strategy.
 - **Counting cards can beat the dealer.** With one deck, an agent that counts and bets 1 or 8 wins 0.03 per hand on average.
 - **A neural network learns from about 10 times fewer hands** than a table, but it does not save computing time here.
+- **An agent that sees every card left plays almost perfectly.** There are more than 17 million different decks, too many for a table, so neural networks learn them. With the same bets of 1 or 8, it wins 0.04 per hand.
 - **An agent only learns what you reward.** The agent that wins the most on average is also the one that goes broke most often. Changing its goal fixes this.
 - **You can [play too](https://khalidkarroum.github.io/blackjack-rl/web/)**, compare each of your moves with a trained agent, and learn to count cards without going broke.
 
 ## Play it yourself
 
-![The counting game: the cards, the count and the chips on the left. On the right, the bets of the three agents, and how each bet would change your points](page.jpg)
+![The counting game, with 16 against a king. The agent that counts would stand. The agent that sees every card would hit, because many 5s are left](page.jpg)
 
 **[Play it online](https://khalidkarroum.github.io/blackjack-rl/web/)**, or download the project and open `web/index.html` in a browser. There is nothing to install. The page has two games:
 
 - **Simple game:** an endless deck. After each move, the page shows what the trained agent would have done, and how much each move is worth.
-- **[Count cards](https://khalidkarroum.github.io/blackjack-rl/web/#count):** one real deck and 1,000 points. You keep the count, and choose a bet from 1 to 64 before each hand. The page tells you if your count was right and if your bet was risky, and shows the bets of three agents with different goals. If you lose all your points, the game is over.
+- **[Count cards](https://khalidkarroum.github.io/blackjack-rl/web/#count):** one real deck and 1,000 points. You keep the count, and choose a bet from 1 to 64 before each hand. The page tells you if your count was right and if your bet was risky, and shows the bets of three agents with different goals. If you lose all your points, the game is over. If you turn on the help, a second agent also tells you when the count is not enough, and why: for example, because no 5 is left.
 
 Both games separate luck from skill: you see your points, and next to them the points you lost to wrong moves. A good decision can still lose. Your points are saved in your browser, on your device only.
 
@@ -104,6 +105,27 @@ Both agents count cards, play with one deck and always bet 1. The scores are the
 
 ![Learning with a network and with a table, and their answers for 16 against a 10](network.png)
 
+## What if the agent sees every card left?
+
+**It plays almost perfectly, and wins about a quarter more than by counting.**
+
+The count gives the same +1 to all the small cards. With a count of 0, the deck may have all its 5s or none, and this can change the right move. In [deep.py](deep.py), the agent sees how many cards of each value are left. That makes more than 17 million different decks, so it needs neural networks. Four of them learn alone, from 30 million hands each, and the agent uses the mean of their answers. It only chooses the moves: its bets still follow the count.
+
+To grade it, [exact_deck.py](exact_deck.py) works out the exact value of each move, by going through all the cards that can still come:
+
+| Average result per hand, one deck | Always bets 1 | Bets 1 or 8 | Compared with perfect play |
+|---|---:|---:|---:|
+| Book strategy, without counting | -0.0056 | | -0.0058 |
+| Network that sees the count | -0.0030 | +0.0320 | -0.0034 |
+| **Networks that see every card** | **-0.0002** | **+0.0406** | **-0.0004** |
+
+1. **Better information is worth more than more practice.** After 3 million hands each, the networks that see every card already play better than the one that sees the count after 30 million.
+2. **Four networks together are better than one.** Each one makes its own mistakes, and the mean hides some of them: alone, they lose 0.0008 against perfect play. But this is not free: one network with 30 million hands is as good as four with 10 million each.
+3. **The 5 is the most important card.** When a 5 leaves a full deck, the next hand is worth 0.0065 more. The count treats it like a 2 (0.0027), and ignores the 7, which is worth as much as the 2.
+4. **The same count can hide two different answers.** Take 16 against a 10, with a count of 0 and 42 cards left. If all the 5s are left, it is better to hit. If they are all gone, it is better to stand. The agent finds both.
+
+![Learning compared with perfect play, and how much the next hand changes when each card leaves the deck](deep.png)
+
 ## Can the agent keep its points?
 
 **Yes, but only when its goal says so, and when it starts with enough points.**
@@ -149,9 +171,9 @@ Then one command does everything:
 python run.py
 ```
 
-It trains the agent while you watch its score improve, then opens the game in your browser so you can play against it. This takes about 30 seconds. If the libraries are missing, it first installs them in a `.venv` folder inside the project, so nothing else on your computer changes. On macOS or Linux, the command may be `python3 run.py`.
+It trains the agent while you watch its score improve, then opens the game in your browser so you can play against it. This takes about 30 seconds. If the libraries are missing, it first installs them in a `.venv` folder inside the project, so nothing else on your computer changes. Their versions are fixed, and each file is checked before it is installed. On macOS or Linux, the command may be `python3 run.py`.
 
-To run the checks and all the experiments too, and draw every chart of this page again, use `python run.py all` (about 11 minutes).
+To run the checks and all the experiments too, and draw every chart of this page again, use `python run.py all` (about 16 minutes).
 
 You can also run each part alone, after `pip install -r requirements.txt`:
 
@@ -165,10 +187,11 @@ You can also run each part alone, after `pip install -r requirements.txt`:
 | `python counting.py 6` | Same, with six decks | 1 minute |
 | `python experiments.py` | Shows what happens without exploration, with less data, or without the dealer's card | 2 minutes |
 | `python network.py` | Compares a neural network with the table, with one deck, and updates the counting game of the web page | 1 minute |
+| `python deep.py` | Trains the agent that sees every card left, compares it with perfect play, and updates the web page | 5 minutes |
 | `python betting.py` | Learns how much to bet with three different goals, and updates the bets of the web page | 1 minute |
 | `python baseline.py` | Scores the simple players | 10 seconds |
-| `python test_blackjack.py` | Checks the games and the agents | 30 seconds |
-| `node web/test_game.js` | Checks that the page follows the same rules (needs Node.js) | A few seconds |
+| `python test_blackjack.py` | Checks the games and the agents | 1 minute |
+| `node web/test_game.js` | Checks that the page follows the same rules (needs Node.js) | 15 seconds |
 
 Times are approximate, on a recent laptop.
 
@@ -180,8 +203,10 @@ Times are approximate, on a recent laptop.
 - [q_agent.py](q_agent.py): the Q-learning agent.
 - [counting.py](counting.py): the real deck, and the agent that counts cards.
 - [network.py](network.py): the neural network, and its comparison with the table.
+- [deep.py](deep.py): the agent that sees every card left.
 - [betting.py](betting.py): the agent that chooses its bet from the count and its points.
-- [exact.py](exact.py): the perfect strategy, used for grading.
+- [exact.py](exact.py): the perfect strategy for an endless deck, used for grading.
+- [exact_deck.py](exact_deck.py): the exact value of each move for a real deck, also used for grading.
 - [charts.py](charts.py): the drawing code.
 - [web/](web): the page where you can play.
 

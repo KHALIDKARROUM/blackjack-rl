@@ -14,6 +14,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")  # each run uses one core; set bef
 import json
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from itertools import pairwise
 
 import numpy as np
 
@@ -47,39 +48,46 @@ def describe():
 
 
 class Network:
-    """inputs -> 32 hidden neurons -> the value of stand, hit and double."""
+    """inputs -> hidden neurons, in one or more layers -> the value of stand, hit and double."""
 
-    def __init__(self, seed):
+    def __init__(self, seed, inputs, *hidden):
         rng = np.random.default_rng(seed)
-        self.inputs = describe()
-        size = self.inputs.shape[1]
-        self.weights = [  # the numbers it learns: two layers, each with its constants
-            rng.normal(0, (2 / size) ** 0.5, (size, HIDDEN)).astype(np.float32),
-            np.zeros(HIDDEN, np.float32),
-            rng.normal(0, 0.1 * (2 / HIDDEN) ** 0.5, (HIDDEN, 3)).astype(np.float32),
-            np.zeros(3, np.float32),
-        ]
+        self.weights = []  # the numbers it learns: a table for each layer, then its constants
+        for before, after in pairwise([inputs, *hidden, 3]):
+            size = (2 / before) ** 0.5
+            if len(self.weights) == 2 * len(hidden):
+                size = 0.1 * size  # the last layer starts small, so all values start near 0
+            self.weights += [rng.normal(0, size, (before, after)).astype(np.float32),
+                             np.zeros(after, np.float32)]
         self.steps = 0
         self.mean = [np.zeros_like(w) for w in self.weights]
         self.square = [np.zeros_like(w) for w in self.weights]
 
-    def forward(self):
-        first, first_constant, second, second_constant = self.weights
-        hidden = np.maximum(self.inputs @ first + first_constant, 0)  # negative becomes 0
-        return hidden, hidden @ second + second_constant
+    def forward(self, inputs):
+        """What comes out of each layer, starting with the inputs. The values are the last."""
+        layers = [inputs]
+        for table, constants in zip(self.weights[::2], self.weights[1::2]):
+            if len(layers) > 1:
+                layers[-1] = np.maximum(layers[-1], 0)  # hidden neurons: negative becomes 0
+            layers.append(layers[-1] @ table + constants)
+        return layers
 
-    def gradients(self, results, tries):
+    def gradients(self, inputs, results, tries):
         """How the error changes with each weight, working back from the output."""
-        hidden, values = self.forward()
-        error = 2 * tries * (values - results) / tries.sum()  # common situations count more
-        back = (error @ self.weights[2].T) * (hidden > 0)
-        return [self.inputs.T @ back, back.sum(0), hidden.T @ error, error.sum(0)]
+        layers = self.forward(inputs)
+        error = 2 * tries * (layers[-1] - results) / tries.sum()  # common situations count more
+        gradients = []
+        for i in reversed(range(len(layers) - 1)):
+            gradients = [layers[i].T @ error, error.sum(0)] + gradients
+            if i > 0:
+                error = (error @ self.weights[2 * i].T) * (layers[i] > 0)
+        return gradients
 
-    def learn(self, results, tries, rate):
+    def learn(self, inputs, results, tries, rate):
         """One small step for every weight, towards a smaller error (the Adam method)."""
         self.steps += 1
         for weight, gradient, mean, square in zip(
-                self.weights, self.gradients(results, tries), self.mean, self.square):
+                self.weights, self.gradients(inputs, results, tries), self.mean, self.square):
             mean += 0.1 * (gradient - mean)
             square += 0.001 * (gradient ** 2 - square)
             weight -= (rate * mean / (1 - 0.9 ** self.steps)
@@ -92,7 +100,8 @@ def one_run(job):
     # The average result and the number of tries. The table plays with these averages.
     # The network learns from them: it is the same as learning again from every past hand.
     averages, tries = new_table(LEVELS), new_table(LEVELS)
-    network = Network(seed) if name == "Neural network" else None
+    inputs = describe()
+    network = Network(seed, inputs.shape[1], HIDDEN) if name == "Neural network" else None
     policy = new_table(LEVELS) if network else averages
     train(0, 1, policy, new_table(LEVELS), new_table(LEVELS),
           *new_deck(1), LEVELS, PLAYED[1])  # compile now, so that it is not in the training time
@@ -110,8 +119,8 @@ def one_run(job):
             if network:
                 results, weight = (t[CELLS].astype(np.float32) for t in (averages, tries))
                 for step in range(STEPS):
-                    network.learn(results, weight, RATE * (1 - 0.9 * step / STEPS))
-                policy[CELLS] = network.forward()[1]
+                    network.learn(inputs, results, weight, RATE * (1 - 0.9 * step / STEPS))
+                policy[CELLS] = network.forward(inputs)[-1]
         seconds += time.perf_counter() - start
         stand, hit, _ = policy[:, 16, 10, 0].T
         gaps[target] = stand - hit
@@ -161,8 +170,8 @@ if __name__ == "__main__":
     seconds = {name: np.mean([[s for _, s in runs[name, seed][0]]
                               for seed in range(1, RUNS + 1)], axis=0) for name in AGENTS}
 
-    print(f"Numbers to learn: {sum(w.size for w in Network(0).weights):,} in the network, "
-          f"{3 * len(SITUATIONS):,} in the table")
+    size = sum(w.size for w in Network(0, describe().shape[1], HIDDEN).weights)
+    print(f"Numbers to learn: {size:,} in the network, {3 * len(SITUATIONS):,} in the table")
     print(f"\nOne deck, always betting 1. Average result per hand, mean of {RUNS} runs")
     print(f"{'hands trained':>13}" + "".join(f"{name:>16}{'time':>7}" for name in AGENTS))
     for i, hands in enumerate(CHECKPOINTS):

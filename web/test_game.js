@@ -2,11 +2,13 @@
 const assert = require('assert');
 const {
   STAND, HIT, DOUBLE, draw, score, allowedMoves, dealerDraws, result, situation, bestMove,
-  newDeck, drawFrom, countCard, shuffleIfNeeded, countPerDeck, blackjackResult, GOALS, bestBet
+  newDeck, drawFrom, countCard, shuffleIfNeeded, countPerDeck, blackjackResult,
+  cardsLeft, compareWithFull, think, mainReason, GOALS, bestBet
 } = require('./game.js');
 const AGENT = require('./agent.js');
 const COUNTING_AGENT = require('./counting_agent.js');
 const BETTING = require('./bets.js');
+const EVERY_CARD = require('./deep.js');
 const hand = (...ranks) => ranks.map(rank => ({ rank, suit: 0 }));
 
 // Scores
@@ -48,6 +50,21 @@ assert.strictEqual(blackjackResult(hand(1, 13), hand(10, 9), 8), 12);
 assert.strictEqual(blackjackResult(hand(1, 13), hand(1, 10), 8), 0);
 assert.strictEqual(blackjackResult(hand(10, 9), hand(1, 10), 8), -8);
 assert.strictEqual(blackjackResult(hand(10, 9), hand(10, 9), 8), null);
+
+// The cards you have not seen: those of the deck, and the dealer's hidden card
+const fewCards = { cards: hand(1, 5, 13, 10, 2, 2), left: 4 };
+assert.deepStrictEqual(cardsLeft(fewCards, hand(11)[0]), [1, 0, 0, 0, 1, 0, 0, 0, 0, 3]);
+assert(compareWithFull(cardsLeft(newDeck())).every(difference => Math.abs(difference) < 1e-9));
+
+// The agent that sees every card gives the same values as in Python
+for (const [total, card, ace, left, values] of EVERY_CARD.examples) {
+  const mine = think(EVERY_CARD, total, card, ace, compareWithFull(left));
+  assert(mine.every((value, move) => Math.abs(value - values[move]) < 1e-4));
+}
+// 16 against a 10, when all the 5s are gone: the page must find that they are the reason to stand
+const noFives = compareWithFull([4, 4, 4, 4, 0, 3, 4, 4, 4, 11]);
+assert.strictEqual(bestMove(think(EVERY_CARD, 16, 10, 0, noFives), [STAND, HIT]), STAND);
+assert.strictEqual(mainReason(EVERY_CARD, 16, 10, 0, noFives, STAND, HIT), 5);
 
 // The page finds the same bets as betting.py, and always keeps enough points for a double
 for (const goal of Object.keys(GOALS)) {
@@ -91,14 +108,19 @@ function simpleHand() {
 }
 
 const deck = newDeck();
-function countingHand(bigBet) {
+const withTheCount = (player, dealer) =>
+  COUNTING_AGENT.states[situation(player, dealer)][countPerDeck(deck) + 5];
+const withEveryCard = (player, dealer) =>
+  think(EVERY_CARD, ...situation(player, dealer).split(',').map(Number), compareWithFull(cardsLeft(deck, dealer[1])));
+
+function countingHand(bigBet, valuesOf) {
   const show = card => (countCard(deck, card), card);
   shuffleIfNeeded(deck);
   let bet = COUNTING_AGENT.byCount[countPerDeck(deck) + 5] > 0 ? bigBet : 1, move = HIT;
   const player = [show(drawFrom(deck)), show(drawFrom(deck))], dealer = [show(drawFrom(deck)), drawFrom(deck)];
   const early = blackjackResult(player, dealer, bet);
   while (early === null && move === HIT && score(player).total < 21) {
-    move = bestMove(COUNTING_AGENT.states[situation(player, dealer)][countPerDeck(deck) + 5], allowedMoves(player));
+    move = bestMove(valuesOf(player, dealer), allowedMoves(player));
     if (move === DOUBLE) bet *= 2;
     if (move !== STAND) player.push(show(drawFrom(deck)));
   }
@@ -109,8 +131,10 @@ function countingHand(bigBet) {
 }
 
 check('Simple game', 3_000_000, simpleHand, AGENT.score);
-check('Counting game, always betting 1', 3_000_000, () => countingHand(1), COUNTING_AGENT.score);
-check('Counting game, betting 1 or 8', 3_000_000, () => countingHand(8), COUNTING_AGENT.betScore);
+check('Counting game, always betting 1', 3_000_000, () => countingHand(1, withTheCount), COUNTING_AGENT.score);
+check('Counting game, betting 1 or 8', 3_000_000, () => countingHand(8, withTheCount), COUNTING_AGENT.betScore);
+check('Seeing every card, always betting 1', 200_000, () => countingHand(1, withEveryCard), EVERY_CARD.score);
+
 // The page only runs its own files: no code inside the HTML, and nothing from other sites
 const page = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
 assert(/Content-Security-Policy" content="default-src 'none'; script-src 'self';/.test(page));

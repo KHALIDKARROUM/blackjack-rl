@@ -21,7 +21,7 @@ TRAIN = ["train.py"]
 EVERYTHING = [["test_blackjack.py"], ["baseline.py"], TRAIN, ["experiments.py"],
               ["compare.py", "always"], ["compare.py", "first"], ["compare.py", "double"],
               ["fading.py"], ["counting.py"], ["counting.py", "6"], ["network.py"],
-              ["betting.py"]]
+              ["deep.py"], ["betting.py"]]
 
 
 def run(*command, advice=""):

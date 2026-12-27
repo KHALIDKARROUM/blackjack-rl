@@ -5,13 +5,17 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+from numba import njit
 
 import betting
 import blackjack
 import counting
+import deep
+import exact_deck
 import network
 from agent import MonteCarloAgent
 from blackjack import ALL_MOVES, BASIC_MOVES, DOUBLE, HIT, STAND, Hand, draw, play, score
@@ -209,30 +213,71 @@ def test_high_count_is_good_for_the_player():
     assert counting.average(results[8:]) > 0.01 and counting.average(results[:3]) < -0.01
 
 
+def cards(**numbers):
+    """A few cards, like cards(five=1, ten=2), in the form used by exact_deck.py."""
+    names = "none ace two three four five six seven eight nine ten".split()
+    return np.array([numbers.get(name, 0) for name in names])
+
+
+def test_answer_key_for_a_real_deck_on_small_decks():
+    """With 3 cards left, the answers can be found by hand. You have 16 in both cases."""
+    # Against a 10. If you stand, you win only when the hidden card is the 5: the dealer has
+    # 15, takes a 10 and busts. If you hit, you win only when you get the 5: 21 against 20
+    values = exact_deck.move_values(16, 10, False, cards(five=1, ten=2))
+    assert np.abs(values - [-1 / 3, -1 / 3, -2 / 3]).max() < 1e-9
+    # Against an ace. The dealer has no blackjack, so the hidden card is the 5 or the 9. If
+    # you stand, you lose against the 9 (20), but with the 5 the dealer takes the two other
+    # cards and busts. If you hit, you bust with the 10 (half of the time) and with the 9
+    values = exact_deck.move_values(16, 1, False, cards(five=1, nine=1, ten=1))
+    assert np.abs(values - [0, -1 / 2, -1]).max() < 1e-9
+
+
+def test_both_answer_keys_agree_on_a_very_big_deck():
+    big_deck = deep.FULL * 50_000
+    for i, (state, values) in enumerate(sorted(solve(can_double=True, bonus=True)[1].items())):
+        if i % 12 == 0 and 11 <= state[0] < 21:  # low totals are slow
+            assert np.abs(exact_deck.move_values(*state, big_deck) - values).max() < 1e-5
+
+
+@njit(nogil=True)
+def perfect_move(agent, deck, total, dealer_card, ace, left, allowed):
+    values = exact_deck.move_values(total, dealer_card, ace, left)
+    return counting.best_move(values, allowed)
+
+
+def test_perfect_play_loses_nothing_against_itself():
+    always_stands = counting.new_table(0)
+    always_stands[..., STAND] = 1
+    agents = [(perfect_move, 0), (exact_deck.table_move, always_stands)]
+    with ThreadPoolExecutor(4) as pool:
+        perfect, stands = exact_deck.against_perfect(agents, 300, pool)
+    assert perfect == 0 and stands < -0.1
+
+
 def test_network_gradients_are_right():
     """Move one weight a little: the error must change as the gradient says.
 
     The step is tiny so that no neuron switches on or off, which would bend the error.
     """
-    rng = np.random.default_rng(1)
-    net = network.Network(1)
-    net.inputs = net.inputs.astype(float)
-    net.weights = [w.astype(float) for w in net.weights]
-    results, tries = rng.normal(size=(len(net.inputs), 3)), rng.random((len(net.inputs), 3))
+    rng, inputs = np.random.default_rng(1), network.describe().astype(float)
+    results, tries = rng.normal(size=(len(inputs), 3)), rng.random((len(inputs), 3))
 
-    def error():
-        return (tries * (net.forward()[1] - results) ** 2).sum() / tries.sum()
+    def error(net):
+        return (tries * (net.forward(inputs)[-1] - results) ** 2).sum() / tries.sum()
 
-    for weight, gradient in zip(net.weights, net.gradients(results, tries)):
-        for _ in range(10):
-            place = tuple(rng.integers(size) for size in weight.shape)
-            original = weight[place]
-            weight[place] = original + 1e-7
-            higher = error()
-            weight[place] = original - 1e-7
-            change = (higher - error()) / 2e-7
-            weight[place] = original
-            assert abs(change - gradient[place]) < 1e-7
+    for hidden in ((32,), (16, 8)):  # one hidden layer, then two
+        net = network.Network(1, inputs.shape[1], *hidden)
+        net.weights = [w.astype(float) for w in net.weights]
+        for weight, gradient in zip(net.weights, net.gradients(inputs, results, tries)):
+            for _ in range(10):
+                place = tuple(rng.integers(size) for size in weight.shape)
+                original = weight[place]
+                weight[place] = original + 1e-7
+                higher = error(net)
+                weight[place] = original - 1e-7
+                change = (higher - error(net)) / 2e-7
+                weight[place] = original
+                assert abs(change - gradient[place]) < 1e-7
 
 
 def test_network_needs_fewer_hands_than_the_table():
@@ -242,6 +287,42 @@ def test_network_needs_fewer_hands_than_the_table():
     finally:
         network.CHECKPOINTS = original
     assert scores["Neural network"] > scores["Table"] + 0.03
+
+
+def test_network_sees_the_cards_left():
+    cards, deck = counting.new_deck(1)
+    seen = [int(counting.draw_and_show(cards, deck)) for _ in range(20)]
+    left = deep.cards_left(cards, deck)
+    assert left.tolist() == (deep.FULL - np.bincount(seen, minlength=11)).tolist()
+    more_or_less = np.zeros(11)
+    deep.compare_with_full(deep.FULL, more_or_less)
+    assert np.abs(more_or_less).max() < 1e-9  # a full deck has no difference with itself
+    deep.compare_with_full(left, more_or_less)
+    assert abs(more_or_less.sum()) < 1e-9 and np.abs(more_or_less).max() > 0.1
+
+
+def test_the_two_counting_agents_play_the_same_game():
+    """If a table and a network always choose the same move, every hand must end the same."""
+    for move in ALL_MOVES:
+        Q = counting.new_table(0)
+        Q[..., move] = 1
+        Q[:, 21] = [1, 0, 0]  # with 21, always stand
+        weights = [np.zeros_like(w) for w in network.Network(1, deep.INPUTS, 4, 4).weights]
+        weights[-1][move] = 1
+        table = counting.results_by_count(1, 200_000, Q, *counting.new_deck(1), 0, 0.5)
+        net = deep.results_by_count(1, 200_000, (tuple(weights),), *counting.new_deck(1))[0]
+        assert (table == net).all()
+
+
+def test_network_that_sees_every_card_learns_quickly():
+    original = deep.ROUNDS, deep.CHECKPOINTS
+    deep.ROUNDS, deep.CHECKPOINTS = 4, [4 * deep.ROUND_HANDS]
+    try:
+        weights = deep.one_run(1)[0]
+    finally:
+        deep.ROUNDS, deep.CHECKPOINTS = original
+    results = deep.results_by_count(1, 1_000_000, (weights,), *counting.new_deck(1))[0]
+    assert counting.average(results) > -0.03  # a player who copies the dealer gets about -0.06
 
 
 def test_goals_change_the_bets():
@@ -278,6 +359,30 @@ def test_web_page_has_the_counting_agent():
     assert abs(counting.average(results) - data["score"]) < 0.0025
     bets = np.where(np.array(data["byCount"]) > 0, data["bigBet"], 1)
     assert abs(counting.with_bets(results, bets)[0] - data["betScore"]) < 0.012
+
+
+def test_web_page_has_the_networks_that_see_every_card():
+    data = read_agent("deep.js")
+    networks = tuple(tuple(np.array(table, np.float32) for table in weights)
+                     for weights in data["networks"])
+    for total, card, ace, left, values in data["examples"]:
+        left = np.array([0] + left)
+        assert np.abs(deep.look(networks, total, card, ace, left) - values).max() < 1e-4
+    with ThreadPoolExecutor(4) as pool:
+        lost = exact_deck.against_perfect([(deep.network_move, networks)], 2_000, pool)[0]
+    assert -0.001 < lost < 0  # very close to perfect play
+    results = deep.results_by_count(1, 1_000_000, networks, *counting.new_deck(1))[0]
+    assert abs(counting.average(results) - data["score"]) < 0.005
+    bets = np.repeat([1, counting.BIG_BET], [counting.LEVELS + 1, counting.LEVELS])
+    assert abs(counting.with_bets(results, bets)[0] - data["betScore"]) < 0.022
+
+    # With the same count of 0, the 5s decide a hard 16 against a 10
+    for seen, best in zip(deep.SEEN.values(), (HIT, STAND)):
+        assert sum(counting.COUNT_VALUE[seen]) == 0
+        left = deep.FULL - np.bincount(seen, minlength=11)
+        for values in (deep.look(networks, 16, 10, False, left),
+                       exact_deck.move_values(16, 10, False, left)):
+            assert counting.best_move(values, 2) == best
 
 
 def test_web_page_has_the_betting_agents():

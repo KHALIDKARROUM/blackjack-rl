@@ -80,23 +80,47 @@ def best_move(q, moves):
 
 
 @njit(nogil=True)
+def deal(cards, deck):
+    """Two cards each: my total, my ace, and the dealer's visible and hidden cards.
+
+    The last two values: did a blackjack already end the hand, and with which reward?
+    """
+    total, ace = add_card(0, False, draw_and_show(cards, deck))
+    total, ace = add_card(total, ace, draw_and_show(cards, deck))
+    dealer_card, hidden_card = draw_and_show(cards, deck), draw(cards, deck)
+    dealer_has_21 = dealer_card + hidden_card == 11 and 1 in (dealer_card, hidden_card)
+    over = total == 21 or dealer_has_21
+    if over:
+        deck[COUNT] += COUNT_VALUE[hidden_card]
+    reward = 0.0 if (total == 21) == dealer_has_21 else 1.5 if total == 21 else -1.0
+    return total, ace, dealer_card, hidden_card, over, reward
+
+
+@njit(nogil=True)
+def finish_hand(cards, deck, total, bet, dealer_card, hidden_card):
+    """Show the hidden card, let the dealer play, and return the reward."""
+    deck[COUNT] += COUNT_VALUE[hidden_card]
+    if total > 21:
+        return -bet
+    dealer, dealer_ace = add_card(0, False, dealer_card)
+    dealer, dealer_ace = add_card(dealer, dealer_ace, hidden_card)
+    while dealer < 17:
+        dealer, dealer_ace = add_card(dealer, dealer_ace, draw_and_show(cards, deck))
+    if dealer > 21 or total > dealer:
+        return bet
+    return 0.0 if total == dealer else -bet
+
+
+@njit(nogil=True)
 def play_hand(cards, deck, levels, Q, explore, decisions):
     """Play one hand. Returns the reward and how many decisions were made.
 
     Q is indexed [count level, total, dealer card, ace, move]. With levels = 0
     there is only one count level, so the agent ignores the count.
     """
-    total, ace = add_card(0, False, draw_and_show(cards, deck))
-    total, ace = add_card(total, ace, draw_and_show(cards, deck))
-    dealer_card, hidden_card = draw_and_show(cards, deck), draw(cards, deck)
-    dealer, dealer_ace = add_card(0, False, dealer_card)
-    dealer, dealer_ace = add_card(dealer, dealer_ace, hidden_card)
-
-    if total == 21 or dealer == 21:
-        deck[COUNT] += COUNT_VALUE[hidden_card]
-        if total == dealer:
-            return 0.0, 0
-        return (1.5 if total == 21 else -1.0), 0
+    total, ace, dealer_card, hidden_card, over, reward = deal(cards, deck)
+    if over:
+        return reward, 0
 
     bet, made, move = 1.0, 0, HIT
     while move == HIT and total <= 21:
@@ -112,15 +136,7 @@ def play_hand(cards, deck, levels, Q, explore, decisions):
             bet = 2.0
         if move != STAND:
             total, ace = add_card(total, ace, draw_and_show(cards, deck))
-
-    deck[COUNT] += COUNT_VALUE[hidden_card]
-    if total > 21:
-        return -bet, made
-    while dealer < 17:
-        dealer, dealer_ace = add_card(dealer, dealer_ace, draw_and_show(cards, deck))
-    if dealer > 21 or total > dealer:
-        return bet, made
-    return (0.0 if total == dealer else -bet), made
+    return finish_hand(cards, deck, total, bet, dealer_card, hidden_card), made
 
 
 @njit(nogil=True)

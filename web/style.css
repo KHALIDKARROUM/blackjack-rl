@@ -119,10 +119,10 @@ h2 { font: 700 21px/1.2 var(--print); color: var(--felt-low); }
 label.toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--felt-mid); }
 #values { width: 100%; border-collapse: collapse; margin-top: 12px; }
-#values th { font-weight: 400; font-size: 14px; color: var(--soft); text-align: right; padding: 0 0 4px 8px; }
+#values th { font-weight: 400; font-size: 14px; color: var(--soft); text-align: right; padding: 0 0 4px 8px; white-space: nowrap; }
 #values td { padding: 5px 0 5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
 #values th:first-child, #values td:first-child { text-align: left; padding-left: 0; width: 76px; }
-#values .pick td { font-weight: 700; }
+#values .pick td:not(:last-child), #values .best { font-weight: 700; }
 .bar { position: relative; height: 18px; background: linear-gradient(var(--soft), var(--soft)) 50% 0 / 1px 100% no-repeat; }
 .bar i { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; }
 #map { display: grid; grid-template-columns: 30px repeat(10, minmax(0, 1fr)); gap: 2px; margin-top: 10px; font-size: 13px; text-align: center; }
@@ -150,7 +150,6 @@ label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--f
 #agents td { padding: 6px 0; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
 #agents th:first-child, #agents td:first-child { text-align: left; }
 #agents td:nth-child(2) { font: 700 19px/1.2 var(--print); }
-.one .true { display: none; }
 
 @media (min-width: 900px) {
   main { grid-template-columns: minmax(0, 1fr) 432px; }

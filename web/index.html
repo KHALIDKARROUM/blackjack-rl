@@ -84,12 +84,17 @@
       <h2 id="verdict-title">Make your first move</h2>
       <p id="verdict-text">Then you'll see how much the agent expects to win or lose with each choice.</p>
       <table id="values" hidden>
-        <thead><tr><th scope="col">Move</th><th></th><th scope="col">Agent</th><th scope="col" class="true">True</th></tr></thead>
+        <thead><tr><th scope="col">Move</th><th></th><th scope="col" id="first-name"></th><th scope="col" id="second-name"></th></tr></thead>
         <tbody></tbody>
       </table>
       <p class="soft" id="values-note" hidden></p>
     </div>
     <label class="toggle"><input type="checkbox" id="show"> <span id="show-name"></span></label>
+    <div id="seen" hidden>
+      <h2>The cards left</h2>
+      <p class="soft">The second agent sees how many cards of each value are left, from ace to 10 (with J, Q and K). A bar goes up when a card is more common than in a full deck. The count hides these differences.</p>
+      <div id="seen-bars" class="bars"></div>
+    </div>
     <div id="bets" hidden>
       <h2>How much to bet</h2>
       <p class="soft" id="bets-text"></p>
@@ -119,6 +124,7 @@
 <script src="agent.js"></script>
 <script src="counting_agent.js"></script>
 <script src="bets.js"></script>
+<script src="deep.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

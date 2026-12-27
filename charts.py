@@ -173,6 +173,52 @@ def network(hands, curves, gaps, truth, path):
     plt.close(fig)
 
 
+def deep(hands, curves, lines, effects, count_values, path):
+    """Left: the networks that see every card get close to perfect play. Right: each card."""
+    fig, (left, right) = plt.subplots(1, 2, figsize=(13, 5), dpi=150)
+    left.set_xscale("log")
+    left.set_xlim(hands[0] * 0.8, hands[-1] * 1.3)
+    for name, value in lines.items():
+        left.axhline(value, color=SOFT_INK, linewidth=1.5, dashes=(6, 4), zorder=1)
+        left.annotate(f"{name} {value:.4f}".replace("-", "\u2212"), (hands[-1] * 1.25, value),
+                      xytext=(0, 5), textcoords="offset points", ha="right", color=SOFT_INK)
+    draw_runs(left, hands, curves)
+    left.set_ylim(top=0)
+    left.set_title("Seeing every card gets close to perfect play",
+                   loc="left", fontsize=14, weight="bold", pad=14)
+    left.legend(loc="lower right", frameon=False)
+    style_hands_axes(left)
+    left.set_ylabel("Average result per hand, minus the result\nof perfect play (always betting 1)",
+                    color=SOFT_INK)
+
+    names = ["Ace"] + [str(card) for card in range(2, 11)]
+    groups = {1: (BLUE, "The count goes up by 1"), 0: (AXIS, "The count does not change"),
+              -1: (ORANGE, "The count goes down by 1")}
+    right.bar(names, effects, width=0.8, color=[groups[value][0] for value in count_values],
+              zorder=2)
+    right.axhline(0, color=SOFT_INK, linewidth=1)
+    right.margins(y=0.14)
+    for x, effect in enumerate(effects):
+        text, side = f"{effect:+.4f}".replace("-", "\u2212"), 1 if effect > 0 else -1
+        right.annotate(text, (x, effect), xytext=(0, 4 * side), textcoords="offset points",
+                       ha="center", va="bottom" if effect > 0 else "top", fontsize=9)
+    right.set_title("What the agent gains when one card is gone",
+                    loc="left", fontsize=14, weight="bold", pad=14)
+    right.set_xlabel("Card that leaves a full deck", color=SOFT_INK)
+    right.set_ylabel("Change in the value of the next hand, for a bet of 1", color=SOFT_INK)
+    right.yaxis.set_major_formatter(lambda y, _: f"{y:+.3f}".replace("-", "\u2212") if y else "0")
+    right.grid(axis="y", color=GRID, linewidth=1)
+    right.set_axisbelow(True)
+    right.tick_params(colors=SOFT_INK, length=0)
+    for spine in right.spines.values():
+        spine.set_visible(False)
+    right.legend(handles=[Patch(color=color, label=label) for color, label in groups.values()],
+                 loc="upper right", frameon=False)
+    fig.tight_layout(w_pad=4)
+    fig.savefig(path, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def betting(rows, bets, ends, start, hands, path):
     """Left: the bets that make points grow. Right: what happens with each goal."""
     fig, (left, right) = plt.subplots(1, 2, figsize=(13, 5), dpi=150)

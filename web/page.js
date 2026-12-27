@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const NAMES = ['stand', 'hit', 'double'], LETTERS = ['S', 'H', 'D'];
 const COLORS = ['var(--stand)', 'var(--hit)', 'var(--double)'];
 const CLOSE = 0.005;  // below this, two moves are worth almost the same
+const SURE = 0.02;  // from this gap on, the page says that the two agents disagree
 const SUITS = ['\u2660', '\u2665', '\u2663', '\u2666'], RANKS = ['', 'A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'];
 const SPOTS = {  // where the symbols sit on each card
   1: [[50, 70]], 2: [[50, 34], [50, 106]], 3: [[50, 34], [50, 70], [50, 106]],
@@ -24,6 +25,8 @@ const TEXTS = {
     'sign-bets': 'Bet 1',
     'sign-deck': 'Endless deck',
     'show-name': "Show the agent's view before I move",
+    'first-name': 'Agent',
+    'second-name': 'True',
     'lost-name': 'points lost to mistakes',
     'same-name': 'moves like the agent',
     reset: 'Start over from zero',
@@ -36,10 +39,12 @@ const TEXTS = {
     'sign-bets': 'Bets 1 to 64',
     'sign-deck': 'One deck, shuffled at the half',
     'show-name': "Show the count and the agents' view",
+    'first-name': 'Count',
+    'second-name': 'All cards',
     'lost-name': 'points lost to wrong moves',
     'same-name': 'correct counts',
     reset: 'Start over with 1,000 points',
-    'end-note': '"Points lost to wrong moves" compares your moves with the agent, for the bet you made. Your bets are not in it, because the right bet depends on your goal. A real deck has no simple exact answer, so the agent is the reference, but it is not perfect.'
+    'end-note': '"Points lost to wrong moves" is for the bet you made. A move is wrong only when both agents say so: the one that knows the count, like you, and the one that sees every card. Your bets are not in it, because the right bet depends on your goal. These agents learned by playing, so they are not perfect.'
   }
 };
 
@@ -162,12 +167,36 @@ function countHiddenCard() {
   hiddenCard = null;
 }
 
-// What the agent and the answer key say about a situation, in points for this bet
+// What the agent says about a situation, and the second opinion: the answer key in the simple
+// game, the agent that sees every card in the other one. In points for this bet.
 function look(key, moves) {
-  let agent, exact;
-  if (mode === 'simple') ({ agent, exact } = AGENT.states[key]);
-  else agent = exact = COUNTING_AGENT.states[key][countPerDeck(deck) + 5].map(value => value * stake);
-  return { key, moves, agent, exact, agentMove: bestMove(agent, moves), bestMove: bestMove(exact, moves) };
+  let agent, second, why = '';
+  if (mode === 'simple') ({ agent, exact: second } = AGENT.states[key]);
+  else {
+    const [total, card, ace] = key.split(',').map(Number);
+    const left = cardsLeft(deck, hiddenCard), deckNow = compareWithFull(left);
+    agent = COUNTING_AGENT.states[key][countPerDeck(deck) + 5].map(value => value * stake);
+    second = think(EVERY_CARD, total, card, ace, deckNow).map(value => value * stake);
+    const mine = bestMove(second, moves), other = bestMove(agent, moves);
+    if (second[mine] - second[other] >= SURE * stake) {
+      why = because(mainReason(EVERY_CARD, total, card, ace, deckNow, mine, other), left);
+    }
+  }
+  return { key, moves, agent, second, why, agentMove: bestMove(agent, moves), secondMove: bestMove(second, moves) };
+}
+
+// Where the two agents disagree: the card that explains it, in words
+function because(value, left) {
+  const seen = left[value - 1], number = left.reduce((sum, n) => sum + n, 0), name = value === 1 ? 'ace' : value;
+  if (!seen) return `because no ${name} is left`;
+  const common = compareWithFull(left)[value - 1] > 0;
+  return `because ${common ? 'many' : 'few'} ${name}s are left (${seen} of the ${number} cards you have not seen)`;
+}
+
+// What a move costs on average. In the counting game, it is wrong only if both agents say so.
+function costOf(move, { agent, second, agentMove, secondMove }) {
+  const cost = second[secondMove] - second[move];
+  return mode === 'simple' ? cost : Math.min(cost, agent[agentMove] - agent[move]);
 }
 
 // The moves you can choose. A double needs enough points for twice the bet.
@@ -223,8 +252,9 @@ function keepPlace() {
 }
 
 function renderCount() {
-  if (mode === 'simple') return;
   const help = $('show').checked;
+  $('seen').hidden = !help || mode === 'simple';
+  if (mode === 'simple') return;
   if (help) guess = deck.count;
   $('count-name').textContent = help ? 'Count' : 'My count';
   $('less').hidden = $('more').hidden = help;
@@ -235,10 +265,18 @@ function renderCount() {
   // Without help, only show the count of the bet you have already placed
   const here = help ? countPerDeck(deck) : phase !== 'bet' && choices.length ? choices[0].perDeck : null;
   const highest = Math.max(...COUNTING_AGENT.byCount.map(Math.abs));
-  $('bars').innerHTML = COUNTING_AGENT.byCount.map((worth, i) => {
-    const bar = `<i style="height:${Math.abs(worth) / highest * 100}%"></i>`;
-    return `<span${i - 5 === here ? ' class="here"' : ''}><div class="up">${worth > 0 ? bar : ''}</div><div>${worth > 0 ? '' : bar}</div><b>${signed(i - 5, 0)}</b></span>`;
-  }).join('');
+  $('bars').innerHTML = COUNTING_AGENT.byCount.map((worth, i) => column(worth, highest, signed(i - 5, 0), '', i - 5 === here)).join('');
+
+  const left = cardsLeft(deck, hiddenCard), changes = compareWithFull(left);
+  const biggest = Math.max(0.5, ...changes.map(Math.abs));  // so that small differences look small
+  $('seen-bars').innerHTML = changes.map((change, i) => column(change, biggest, i ? i + 1 : 'A', left[i])).join('');
+}
+
+// One column of a small chart: a bar above or below the line, with one or two texts under it
+function column(value, highest, name, text = '', here = false) {
+  const bar = value ? `<i style="height:${Math.min(1, Math.abs(value) / highest) * 100}%"></i>` : '';
+  return `<span${here ? ' class="here"' : ''}><div class="up">${value > 0 ? bar : ''}</div><div>${value > 0 ? '' : bar}</div>`
+    + `<b>${name}</b><small>${text}</small></span>`;
 }
 
 // The bets of the three agents, and what each bet does to your points
@@ -259,9 +297,8 @@ function renderBets(help) {
   // Very big losses are cut, so that the other bars stay visible
   const highest = Math.min(Math.max(...changes.map(Math.abs)), Math.max(...changes) > 0 ? Math.max(3 * Math.max(...changes), 0.01) : Infinity);
   $('growth').innerHTML = changes.map((change, i) => {
-    const bet = BETTING.bets[i], bar = change === null ? '' : `<i style="height:${Math.min(1, Math.abs(change) / highest) * 100}%"></i>`;
-    return `<span${bet === view.amount ? ' class="here"' : ''}><div class="up">${change > 0 ? bar : ''}</div><div>${change > 0 ? '' : bar}</div>`
-      + `<b>${bet}</b><small>${change === null ? '' : signed(change * 100, Math.abs(change) < 0.001 ? 2 : Math.abs(change) < 0.0995 ? 1 : 0) + '%'}</small></span>`;
+    const text = change === null ? '' : signed(change * 100, Math.abs(change) < 0.001 ? 2 : Math.abs(change) < 0.0995 ? 1 : 0) + '%';
+    return column(change, highest, BETTING.bets[i], text, BETTING.bets[i] === view.amount);
   }).join('');
 }
 
@@ -297,20 +334,26 @@ function showBetView(view) {
 function showMoveView(view, before) {
   const [total, card, ace] = view.key.split(',').map(Number), counting = mode === 'count';
   const hand = `${total}${ace ? ' with an ace' : ''} against ${cardName(card)}`;
-  const gap = view.exact[view.bestMove] - view.exact[view.agentMove], close = CLOSE * (view.stake || 1);
-  let title, text;
+  const agent = counting ? 'The counting agent' : 'The agent', close = CLOSE * (view.stake || 1);
+  const best = counting ? view.agentMove : view.secondMove;
+  // Does the agent that sees every card agree with your move, against the count?
+  const seen = view.why && view.move === view.secondMove;
+  let title = `${agent} would ${NAMES[view.agentMove]}`, text;
   if (before) {
-    title = `The agent would ${NAMES[view.agentMove]}`;
     text = `You have ${hand}.` + (counting ? ` The count per deck is ${signed(countPerDeck(deck), 0)}.` : '');
   } else {
-    title = view.move === view.agentMove ? 'Same move as the agent' : `The agent would ${NAMES[view.agentMove]}`;
-    const advice = view.cost === 0 ? "that's the best move."
-      : view.cost < close ? `it's almost as good as the best move, which is to ${NAMES[view.bestMove]}.`
-      : `the best move is to ${NAMES[view.bestMove]}. Yours costs ${view.cost.toFixed(2)} points on average.`;
+    if (view.move === view.agentMove) title = `Same move as ${agent.toLowerCase()}`;
+    else if (seen) title = 'Same move as the agent that sees every card';
+    const advice = view.move === best ? "that's the best move."
+      : seen ? `the usual move is to ${NAMES[best]}.`
+      : view.cost < close ? `it's almost as good as the best move, which is to ${NAMES[best]}.`
+      : `the best move is to ${NAMES[best]}. Yours costs ${view.cost.toFixed(2)} points on average.`;
     text = `You chose to ${NAMES[view.move]} on ${hand}. `
       + (counting ? 'With this count, ' + advice : advice[0].toUpperCase() + advice.slice(1));
   }
-  if (gap >= CLOSE) text += ` The agent is wrong here: it's better to ${NAMES[view.bestMove]}.`;
+  if (counting) {
+    if (view.why) text += ` The agent that sees every card would ${NAMES[view.secondMove]}${seen ? ' too' : ''}, ${view.why}.`;
+  } else if (view.second[best] - view.second[view.agentMove] >= CLOSE) text += ` The agent is wrong here: it's better to ${NAMES[best]}.`;
   $('verdict-title').textContent = title;
   $('verdict-text').textContent = text;
   const scale = Math.max(view.stake || stake, ...view.moves.map(m => Math.abs(view.agent[m])));
@@ -318,10 +361,10 @@ function showMoveView(view, before) {
     const v = view.agent[m], width = Math.abs(v) / scale * 50;
     return `<tr${m === view.agentMove ? ' class="pick"' : ''}><td>${NAMES[m][0].toUpperCase() + NAMES[m].slice(1)}</td>`
       + `<td style="width:99%"><div class="bar"><i style="width:${width}%;background:${COLORS[m]};${v < 0 ? 'right' : 'left'}:50%"></i></div></td>`
-      + `<td>${signed(v)}</td><td class="true">${signed(view.exact[m])}</td></tr>`;
+      + `<td>${signed(v)}</td><td${m === view.secondMove ? ' class="best"' : ''}>${signed(view.second[m])}</td></tr>`;
   }).join('');
   $('values-note').textContent = counting
-    ? `Average points for your bet of ${view.stake || stake}. The agent is a small neural network, trained on ${COUNTING_AGENT.hands.toLocaleString('en-US')} hands.`
+    ? `Average points for your bet of ${view.stake || stake}. "Count" is a small neural network that knows the count, like you. "All cards" is the mean of ${EVERY_CARD.networks.length} bigger networks that remember every card played.`
     : `Average points per hand. The agent learned its numbers by playing ${AGENT.hands.toLocaleString('en-US')} hands. The true ones come from the card odds.`;
 }
 
@@ -353,13 +396,17 @@ function say(title, text = '') {
 function askMove() {
   const before = choices[choices.length - 1];
   let text = '';
+  const agent = mode === 'count' ? 'the counting agent' : 'the agent';
   if ($('show').checked) {
-    text = `The agent would ${NAMES[look(situation(player, dealer), movesNow()).agentMove]}.`;
+    const view = look(situation(player, dealer), movesNow());
+    text = `T${agent.slice(1)} would ${NAMES[view.agentMove]}.`
+      + (view.why ? ` The agent that sees every card would ${NAMES[view.secondMove]}.` : '');
   } else if (before && !before.key) {
     text = before.check + (before.risky ? ' Your bet is risky.' : '');
   } else if (before) {
-    text = before.move === before.agentMove ? 'Same move as the agent.'
-      : `On ${before.key.split(',')[0]}, the agent would ${NAMES[before.agentMove]}.`;
+    text = before.move === before.agentMove ? `Same move as ${agent}.`
+      : before.why && before.move === before.secondMove ? 'Same move as the agent that sees every card.'
+      : `On ${before.key.split(',')[0]}, ${agent} would ${NAMES[before.agentMove]}.`;
   }
   say('Your move', text);
 }
@@ -396,7 +443,7 @@ async function deal() {
 async function play(move) {
   if (phase !== 'play' || !movesNow().includes(move)) return;
   const view = look(situation(player, dealer), movesNow());
-  last = { ...view, move, stake, cost: view.exact[view.bestMove] - view.exact[move] };
+  last = { ...view, move, stake, cost: costOf(move, view) };
   choices.push(last);
   found.add(view.key);
   stats.moves++;
@@ -444,7 +491,7 @@ function finish() {
   stats.points += reward;
   const title = reward > 0 ? `You win ${plural(reward, 'point')}` : reward < 0 ? `You lose ${plural(-reward, 'point')}` : 'Draw';
   let text;
-  if (cost >= CLOSE) text = `${lucky}on ${worst.key.split(',')[0]}, it was better to ${NAMES[worst.bestMove]}.`;
+  if (cost >= CLOSE) text = `${lucky}on ${worst.key.split(',')[0]}, it was better to ${NAMES[mode === 'count' ? worst.agentMove : worst.secondMove]}.`;
   else if (risky) {
     text = lucky + (last.worth < 0 ? `with a count of ${signed(last.count, 0)}, the smallest bet is better.`
       : `a bet of ${last.amount} is too big for ${number(last.points)} points.`);
@@ -485,8 +532,7 @@ function setMode(next) {
   $('mode-simple').setAttribute('aria-pressed', !counting);
   $('mode-count').setAttribute('aria-pressed', counting);
   for (const [id, text] of Object.entries(TEXTS[mode])) $(id).textContent = text;
-  $('counter').hidden = $('how').hidden = $('worth').hidden = $('bets').hidden = !counting;
-  $('values').classList.toggle('one', counting);
+  for (const id of ['counter', 'how', 'worth', 'bets']) $(id).hidden = !counting;
   if (!counting) return deal();
   deck = newDeck();
   hiddenCard = null;
@@ -547,7 +593,7 @@ addEventListener('keydown', event => {
   if (event.key === '+' || event.key === '=') changeGuess(1);
 });
 // If a file is missing, the page keeps the message that is written in index.html
-if (![typeof STAND, typeof AGENT, typeof COUNTING_AGENT, typeof BETTING].includes('undefined')) {
+if (![typeof STAND, typeof AGENT, typeof COUNTING_AGENT, typeof BETTING, typeof EVERY_CARD].includes('undefined')) {
   $('chips').innerHTML = BETTING.bets.map(bet => `<button data-bet="${bet}" aria-label="Bet ${bet}">${bet}</button>`).join('');
   for (const chip of $('chips').children) chip.addEventListener('click', () => placeBet(Number(chip.dataset.bet)));
   $('rack').innerHTML = [64, 32, 16, 8, 4, 2, 1].map(value => `<i class="c${value}"></i>`).join('');
