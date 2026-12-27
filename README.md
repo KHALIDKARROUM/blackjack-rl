@@ -16,14 +16,14 @@ It is a small project to understand reinforcement learning (RL): Monte Carlo met
 
 ## Play it yourself
 
-![The counting game: the cards, the count and the chips on the left. On the right, the bets of the three agents, and how each bet would change your points](page.png)
+![The counting game: the cards, the count and the chips on the left. On the right, the bets of the three agents, and how each bet would change your points](page.jpg)
 
 **[Play it online](https://khalidkarroum.github.io/blackjack-rl/web/)**, or download the project and open `web/index.html` in a browser. There is nothing to install. The page has two games:
 
 - **Simple game:** an endless deck. After each move, the page shows what the trained agent would have done, and how much each move is worth.
 - **[Count cards](https://khalidkarroum.github.io/blackjack-rl/web/#count):** one real deck and 1,000 points. You keep the count, and choose a bet from 1 to 64 before each hand. The page tells you if your count was right and if your bet was risky, and shows the bets of three agents with different goals. If you lose all your points, the game is over.
 
-Both games separate luck from skill: you see your points, and next to them the points you lost to wrong moves. A good decision can still lose.
+Both games separate luck from skill: you see your points, and next to them the points you lost to wrong moves. A good decision can still lose. Your points are saved in your browser, on your device only.
 
 ## Main results
 

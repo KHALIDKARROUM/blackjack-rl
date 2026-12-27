@@ -6,77 +6,125 @@
 <title>Blackjack trainer</title>
 <style>
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#ffffff, #1b1013);
-  --ink: light-dark(#231318, #f6ecee);
-  --soft: light-dark(#6b555c, #c0abb1);
-  --line: light-dark(#e6d9dd, #432d34);
-  --blank: light-dark(#f0e7ea, #33222a);
-  --felt: light-dark(#8f1a3e, #6a122d);
-  --felt-low: light-dark(#73112f, #4c0c20);
-  --rail: #2a1218;
-  --chip: light-dark(#8f1a3e, #d9607f);
+  color-scheme: light;
   --stand: #c4500f; --hit: #1f6bc7; --double: #007d68;
-  --slab: Rockwell, "Roboto Slab", "American Typewriter", Georgia, serif;
+  --brass: #dcb765; --brass-dark: #8d6a2b;
+  --felt: #1d7a4f; --felt-mid: #115c39; --felt-low: #073420;
+  --leather: #2b1610; --leather-low: #170b08;
+  --cream: #f8efdc;
+  --paper: #fdfcf7; --ink: #1d1a17; --soft: #5f5a51; --line: #dcd6c8; --blank: #ebe7dc;
+  --grow: #16774a;
+  --print: Copperplate, "Copperplate Gothic Bold", Rockwell, "Roboto Slab", Georgia, serif;
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+body { margin: 0; background: #120806; color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
 h1, h2, p { margin: 0; }
 button, input { font: inherit; }
 main { display: grid; min-height: 100%; }
 [hidden] { display: none !important; }
 
-/* The table */
-#table { display: flex; flex-direction: column; background: radial-gradient(110% 80% at 50% 0, var(--felt), var(--felt-low)); color: #fff; }
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 20px 0; }
-h1 { font: 700 26px/1.1 var(--slab); }
-header nav { display: flex; gap: 4px; padding: 4px; border-radius: 26px; background: rgb(0 0 0 / .28); }
-header nav button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: none; color: #fff; font-weight: 600; cursor: pointer; }
-header nav button[aria-pressed="true"] { background: #fff; color: var(--rail); }
-header p { flex-basis: 100%; color: #f3d9e0; }
-#felt { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px 16px; }
-.seat { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.total { font-weight: 600; }
-.cards { --card: clamp(88px, 15vh, 126px); display: flex; min-height: var(--card); padding-left: var(--lap, 0px); }
-.cards svg { width: calc(var(--card) * 5 / 7); height: var(--card); flex: none; margin-left: calc(-1 * var(--lap, 0px)); filter: drop-shadow(0 3px 0 rgb(0 0 0 / .28)); }
-.cards svg.new { animation: slide .22s ease-out; }
-@keyframes slide { from { transform: translate(60px, -40px); opacity: 0; } }
-#print { width: min(100%, 520px); height: auto; }
-#print text { font: 700 17px var(--slab); fill: #f0bccb; }
-#print path { fill: none; stroke: #f0bccb; stroke-width: 1.5; opacity: .6; }
-#message { min-height: 52px; text-align: center; }
-#message b { display: block; font: 700 22px/1.2 var(--slab); }
+/* The room and the padded rail around the table */
+#table { --bow: 40px; display: flex; flex-direction: column; isolation: isolate; overflow: hidden; background: var(--noise), radial-gradient(90% 60% at 50% 100%, #4a281c, var(--leather) 55%, var(--leather-low)); color: var(--cream); }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 20px; background: linear-gradient(#3b1d12, #1c0d08); border-bottom: 2px solid var(--brass-dark); box-shadow: 0 1px 0 var(--brass), 0 6px 14px rgb(0 0 0 / .5); z-index: 1; }
+h1 { font: 700 27px/1.1 var(--print); color: var(--brass); text-shadow: 0 1px 0 #000, 0 -1px 0 #fff3; }
+header nav { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--brass-dark); border-radius: 26px; background: #0d0604; }
+header nav button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: none; color: var(--cream); font-weight: 600; cursor: pointer; }
+header nav button[aria-pressed="true"] { background: linear-gradient(#f3d995, var(--brass) 45%, #b98f3e); color: #27150a; }
+header p { flex-basis: 100%; color: #e3d2b4; }
+
+/* The felt, with its wood and brass edge */
+#felt { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; margin: 0 10px 18px; padding: 14px 8px 18px; border-radius: 0 0 50% 50% / 0 0 var(--bow) var(--bow); background: var(--noise), radial-gradient(75% 85% at 50% 30%, var(--felt), var(--felt-mid) 55%, var(--felt-low)); box-shadow: inset 0 14px 22px -10px rgb(0 0 0 / .6), inset 0 -10px 26px rgb(0 0 0 / .45); }
+#felt::before, #felt::after { content: ""; position: absolute; z-index: -1; border-radius: inherit; }
+#felt::before { inset: 0 -9px -11px; background: linear-gradient(90deg, #4b2412, #8a4c27 22%, #6a3519 48%, #9a5a30 74%, #4b2412); box-shadow: inset 0 0 0 2px var(--brass), 0 0 0 1px #000, 0 8px 16px rgb(0 0 0 / .65); }
+#felt::after { inset: 0 -24px -24px; border-bottom: 2px dashed rgb(220 183 101 / .38); }
+.seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.total { padding: 1px 12px; border-radius: 14px; background: rgb(0 0 0 / .32); font-weight: 600; }
+#middle { position: relative; width: min(100%, 600px); }
+#print { display: block; width: 100%; aspect-ratio: 640 / 100; }
+#print text { fill: #f8e5ad; font-family: var(--print); font-weight: 700; }
+#print path { fill: none; stroke: #f0d58c; stroke-width: 1.5; opacity: .55; }
+#rules { font-size: 31px; }
+#rules-small { font-size: 17px; }
+#message { min-height: 50px; max-width: 640px; text-align: center; text-shadow: 0 1px 2px #000a; }
+#message b { display: block; color: #ffe9b0; font: 700 23px/1.2 var(--print); }
+
+/* The dealer's things: the chip tray, the shoe and the box for played cards */
+#rack { display: none; gap: 3px; padding: 5px 7px; border-radius: 0 0 8px 8px; background: linear-gradient(#8f949b, #d8dbe0 30%, #7a7f87); box-shadow: 0 4px 8px rgb(0 0 0 / .5); }
+#rack i { width: 46px; height: 22px; border-radius: 4px; background: linear-gradient(rgb(255 255 255 / .35), transparent 35%, rgb(0 0 0 / .4)), repeating-linear-gradient(90deg, #0006 0 1px, transparent 1px 5px), linear-gradient(90deg, var(--c) 0 34%, var(--s) 34% 42%, var(--c) 42% 70%, var(--s) 70% 78%, var(--c) 78%); }
+.box { position: absolute; top: 12px; width: clamp(56px, 9.5vw, 132px); filter: drop-shadow(0 5px 5px rgb(0 0 0 / .5)); }
+.box svg { display: block; }
+#shoe { right: 3%; }
+#discard { left: 3%; }
+
+/* The cards */
+.cards { --card: clamp(84px, 14.2vh, 126px); display: flex; min-height: var(--card); padding-left: var(--lap, 0px); perspective: 900px; }
+.cards svg { width: calc(var(--card) * 5 / 7); height: var(--card); flex: none; margin-left: calc(-1 * var(--lap, 0px)); border-radius: 9% / 6.4%; box-shadow: 0 1px 0 #cfc6b2, 0 5px 8px rgb(0 0 0 / .5); }
+.cards svg:nth-child(odd) { rotate: -1.1deg; }
+.cards svg:nth-child(even) { rotate: .8deg; }
+.cards svg.new { animation: dealt .34s cubic-bezier(.2, .8, .3, 1) backwards; }
+#player-cards { --far: -260px; }
+#dealer-cards { --far: -20px; }
+@keyframes dealt { from { transform: translate(min(36vw, 330px), var(--far)) rotate(38deg); opacity: 0; } }
+.cards svg.flip { animation: flip .38s ease-out; }
+@keyframes flip { from { transform: rotateY(90deg) scale(1.05); } }
+
+/* The chips */
+.chip { --c: #f4efe3; --s: #2f5fa8; --t: #1d1a17; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #0000 0 61%, rgb(0 0 0 / .28) 70%), radial-gradient(circle, var(--c) 0 46%, #fff 47% 50%, var(--c) 51% 54%, #0000 55%), repeating-conic-gradient(from -12deg, var(--s) 0 24deg, var(--c) 24deg 60deg); box-shadow: inset 0 2px 2px #fff8, inset 0 -2px 3px #0005, 0 3px 0 color-mix(in srgb, var(--c), #000 48%), 0 7px 9px rgb(0 0 0 / .5); color: var(--t); font: 700 19px/1 var(--print); }
+.c1 { --c: #f4efe3; --s: #2f5fa8; }
+.c2 { --c: #f0c23a; --s: #fff; }
+.c4 { --c: #c2212e; --s: #fff; --t: #fff; }
+.c8 { --c: #1e8a4d; --s: #fff; --t: #fff; }
+.c16 { --c: #245bb0; --s: #fff; --t: #fff; }
+.c32 { --c: #201d1c; --s: #dcb765; --t: #fff; }
+.c64 { --c: #70318f; --s: #fff; --t: #fff; }
+#spot { position: absolute; left: 0; top: 50%; width: clamp(50px, 13%, 74px); aspect-ratio: 1; translate: 0 -46%; border: 2px solid #f0d58c; border-radius: 50%; background: rgb(0 0 0 / .14); }
+#spot .chip { position: absolute; inset: 9%; font-size: clamp(14px, 2.4vh, 18px); font-style: normal; translate: calc(var(--x, 0) * 112%) calc(var(--i) * -6px); animation: placed .28s ease-out; }
+#spot .won { animation-name: paid; animation-duration: .45s; }
+#spot .lost { animation: taken .5s ease-in .1s forwards; }
+@keyframes placed { from { transform: translateY(120px) scale(1.2); opacity: 0; } }
+@keyframes paid { from { transform: translate(120px, -170px); opacity: 0; } }
+@keyframes taken { to { transform: translate(120px, -170px); opacity: 0; } }
+
+#sign { display: none; position: absolute; right: -8px; top: 50%; width: 128px; padding: 9px 8px; translate: 0 -50%; border: 2px solid var(--brass); border-radius: 7px; background: linear-gradient(160deg, #3a332f, #0f0c0b 45%); box-shadow: 0 4px 0 #0008, 0 9px 12px rgb(0 0 0 / .5); font-size: 13px; line-height: 1.35; text-align: center; }
+#sign b { display: block; color: #ffe9b0; font: 700 17px/1.25 var(--print); }
 
 /* The rail, with the buttons and the score */
-#rail { background: var(--rail); padding: 14px 16px 16px; }
+#rail { padding: 8px 16px 14px; }
 #moves { display: flex; justify-content: center; gap: 10px; min-height: 52px; }
-#moves button { flex: 1; max-width: 170px; min-height: 52px; border: 0; border-radius: 26px; color: #fff; font-weight: 700; font-size: 18px; cursor: pointer; }
-#moves button:disabled { opacity: .35; cursor: default; }
-#moves .plain { background: #fff; color: var(--rail); }
+#moves button { flex: 1; max-width: 170px; min-height: 52px; border: 2px solid var(--brass); border-radius: 26px; background-image: linear-gradient(#fff5, #fff0 45%, #0004) !important; box-shadow: 0 0 0 1px #000, 0 4px 0 #0009, 0 8px 12px #0007; color: #fff; font-weight: 700; font-size: 18px; text-shadow: 0 1px 1px #0008; cursor: pointer; }
+#moves button:active:not(:disabled), #chips button:active:not(:disabled) { transform: translateY(2px); }
+#moves button:disabled { opacity: .38; cursor: default; }
+#moves .plain { background-color: var(--brass); color: #27150a; text-shadow: none; }
 #moves #next { max-width: 280px; }
 #chips { display: flex; justify-content: center; gap: 6px; }
-#chips button { flex: 0 1 54px; aspect-ratio: 1; padding: 0; border: 4px dashed #b98a97; border-radius: 50%; background: #fff; color: var(--rail); font: 700 19px/1 var(--slab); cursor: pointer; }
+#chips button { flex: 0 1 56px; aspect-ratio: 1; padding: 0; border: 0; cursor: pointer; }
 #chips button:disabled { opacity: .3; cursor: default; }
-#chips .advice { border: 4px solid #e0809a; box-shadow: 0 0 0 3px #fff; }
-#counter { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; margin-bottom: 12px; color: #e9cfd6; }
-#counter button { width: 44px; height: 44px; border: 1px solid #9a7480; border-radius: 50%; background: none; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
-#counter output { min-width: 44px; text-align: center; color: #fff; font: 700 26px/1 var(--slab); }
+#chips .advice { outline: 3px solid #ffe9b0; outline-offset: 3px; }
+#counter { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; margin-bottom: 10px; }
+#counter button { width: 44px; height: 44px; border: 1px solid var(--brass); border-radius: 50%; background: #0d0604; color: var(--brass); font-size: 22px; line-height: 1; cursor: pointer; }
+#counter output { min-width: 58px; padding: 7px 8px 5px; border: 1px solid var(--brass-dark); border-radius: 6px; background: #0d0604; box-shadow: inset 0 2px 5px #000; text-align: center; color: #ffe9b0; font: 700 25px/1 var(--print); }
 #counter span { white-space: nowrap; }
 #left { margin-left: 8px; font-size: 14px; }
+#key { display: none; justify-content: center; gap: 6px 16px; margin-bottom: 6px; font-size: 14px; }
+#key b { color: #ffe9b0; font: 700 17px/1 var(--print); }
+#reset { align-self: start; min-height: 44px; padding: 0 16px; border: 1px solid var(--soft); border-radius: 22px; background: none; color: var(--ink); cursor: pointer; }
 kbd { font: inherit; font-size: 13px; font-weight: 400; opacity: .85; margin-left: 5px; }
-:focus-visible { outline: 3px solid #ffd3df; outline-offset: 3px; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 aside :focus-visible { outline-color: var(--hit); }
-#score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px auto 0; max-width: 560px; color: #e9cfd6; font-size: 14px; line-height: 1.3; text-align: center; }
-#score b { display: block; color: #fff; font: 700 24px/1.2 var(--slab); }
+#score { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px auto 0; max-width: 600px; color: #e3d2b4; font-size: 14px; line-height: 1.3; text-align: center; }
+#score div { padding: 0 8px; }
+#score div + div { border-left: 1px solid var(--brass-dark); }
+#score b { display: block; color: #ffe9b0; font: 700 25px/1.2 var(--print); }
 
-/* The agent's side */
-aside { padding: 20px 20px 28px; display: flex; flex-direction: column; gap: 20px; }
-h2 { font: 700 21px/1.2 var(--slab); }
+/* The printed card next to the table */
+aside { margin: 12px; padding: 20px 18px 24px; display: flex; flex-direction: column; gap: 20px; border-radius: 16px; background: var(--paper); box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 7px var(--felt-mid), 0 10px 24px rgb(0 0 0 / .6); }
+h2 { font: 700 21px/1.2 var(--print); color: var(--felt-low); }
 .soft { color: var(--soft); font-size: 14px; }
 #verdict p { margin-top: 6px; }
 label.toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
-label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--hit); }
+label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--felt-mid); }
 #values { width: 100%; border-collapse: collapse; margin-top: 12px; }
 #values th { font-weight: 400; font-size: 14px; color: var(--soft); text-align: right; padding: 0 0 4px 8px; }
 #values td { padding: 5px 0 5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -88,18 +136,19 @@ label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--h
 #map > * { height: 22px; line-height: 22px; border-radius: 3px; }
 #map span { color: var(--soft); }
 #map i { font-style: normal; font-weight: 700; color: #fff; background: var(--blank); }
-#map i.here { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); z-index: 1; }
+#map i.here { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); z-index: 1; }
 
 /* Only in the counting game */
-#how dl { display: grid; grid-template-columns: 5fr 3fr 5fr; gap: 8px; margin: 10px 0; text-align: center; }
-#how dl div { padding: 8px 4px; border: 1px solid var(--line); border-radius: 10px; }
+#how dl { display: grid; grid-template-columns: 5fr 3fr 5fr; margin: 10px 0; border: 1px solid var(--line); border-radius: 8px; text-align: center; }
+#how dl div { padding: 8px 4px; }
+#how dl div + div { border-left: 1px solid var(--line); }
 #how dt { font-weight: 600; }
-#how dd { margin: 0; font: 700 22px/1.3 var(--slab); }
+#how dd { margin: 0; color: var(--felt-low); font: 700 24px/1.3 var(--print); }
 .bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin-top: 12px; font-size: 13px; text-align: center; color: var(--soft); }
 .bars div { display: flex; height: 52px; }
 .bars .up { align-items: flex-end; border-bottom: 1px solid var(--soft); }
-.bars i { width: 100%; border-radius: 3px; background: var(--soft); opacity: .55; }
-.bars .up i { background: var(--chip); opacity: 1; }
+.bars i { width: 100%; border-radius: 0 0 3px 3px; background: #c9a7a0; }
+.bars .up i { border-radius: 3px 3px 0 0; background: var(--grow); }
 .bars b { display: block; margin-top: 4px; font-weight: 400; border-radius: 3px; }
 .bars .here b { color: var(--ink); font-weight: 700; box-shadow: 0 0 0 2px var(--ink); }
 .bars small { display: block; margin-top: 5px; font-size: 13px; }
@@ -107,34 +156,55 @@ label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--h
 #agents th { padding: 0 0 4px; font-weight: 400; font-size: 14px; color: var(--soft); text-align: right; }
 #agents td { padding: 6px 0; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
 #agents th:first-child, #agents td:first-child { text-align: left; }
-#agents td:nth-child(2) { font: 700 19px/1.2 var(--slab); }
+#agents td:nth-child(2) { font: 700 19px/1.2 var(--print); }
 .one .true { display: none; }
 
 @media (min-width: 900px) {
-  main { grid-template-columns: minmax(0, 1fr) 420px; }
-  aside { padding: 24px 28px; }
-  #table { position: sticky; top: 0; height: 100vh; min-height: 600px; }
-  .cards { --card: clamp(84px, 16vh, 147px); }
+  main { grid-template-columns: minmax(0, 1fr) 432px; }
+  aside { margin: 14px 14px 14px 0; padding: 26px 28px; }
+  #table { --bow: 24%; position: sticky; top: 0; height: 100vh; min-height: 600px; }
+  #felt { margin: 0 24px 30px; }
+  #felt::before { inset: 0 -16px -17px; }
+  #felt::after { inset: 0 -34px -36px; }
+  .cards { --card: clamp(84px, 16vh, 190px); }
+  #middle { width: min(100%, 720px); }
+  #print { width: 600px; margin: 0 auto; }
+  #sign { display: block; }
+}
+@media (min-width: 900px) and (max-width: 1240px) { #sign { display: none; } #middle { width: min(100%, 600px); } #print { width: 100%; } }
+@media (min-width: 900px) and (min-height: 800px) {
+  #rack { position: absolute; top: 0; display: flex; }
+  #felt { padding-top: 46px; }
 }
 @media (min-width: 1180px) {
   #controls { display: flex; align-items: center; justify-content: center; gap: 36px; }
   #counter { margin-bottom: 0; }
   #moves { flex: 0 1 530px; }
-  #chips { flex: 0 1 414px; }
+  #chips { flex: 0 1 428px; }
 }
 @media (max-height: 760px) {
-  #felt { gap: 4px; padding: 6px 16px; }
+  header p, #rules-small { display: none; }
+  #felt { gap: 3px; padding-top: 8px; padding-bottom: 12px; }
   .seat { gap: 4px; }
+  #print { aspect-ratio: 640 / 62; }
 }
-@media (max-height: 760px) and (max-width: 899px) { header p { display: none; } }
+@media (max-width: 899px) { [data-mode="count"] #key { display: flex; } #counter { margin-bottom: 8px; } }
 @media (max-height: 900px) and (max-width: 899px) { [data-mode="count"] header p { display: none; } }
 @media (max-width: 480px) {
+  header { padding: 8px 14px; }
+  h1 { font-size: 24px; }
+  #rules { font-size: 35px; }
+  #rules-small { font-size: 25px; }
+  #print { aspect-ratio: 640 / 108; }
+  #spot .chip { translate: 0 calc(var(--x, 0) * -112% + var(--i) * -5px); }
   #score b { font-size: 20px; }
+  #rail { padding: 6px 12px 12px; }
   #chips { gap: 4px; }
   #chips button { font-size: 17px; }
 }
+@media (max-width: 480px) and (max-height: 760px) { #print { aspect-ratio: 640 / 66; } }
 @media (hover: none) { kbd { display: none; } }
-@media (prefers-reduced-motion: reduce) { .cards svg.new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cards svg, #spot .chip { animation: none !important; } #spot .lost { display: none; } }
 </style>
 </head>
 <body>
@@ -149,15 +219,24 @@ label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--h
       <p id="intro"></p>
     </header>
     <div id="felt">
+      <div id="rack" aria-hidden="true"></div>
+      <div id="discard" class="box" aria-hidden="true"></div>
+      <div id="shoe" class="box" aria-hidden="true"></div>
       <div class="seat">
         <div class="total" id="dealer-total"></div>
         <div class="cards" id="dealer-cards"></div>
       </div>
-      <svg id="print" viewBox="0 0 520 62" role="img" aria-labelledby="rules">
-        <path d="M10 8 Q260 62 510 8"/>
-        <path id="curve" d="M10 26 Q260 80 510 26" style="stroke:none"/>
-        <text text-anchor="middle"><textPath id="rules" href="#curve" startOffset="50%"></textPath></text>
-      </svg>
+      <div id="middle">
+        <svg id="print" viewBox="0 0 640 100" preserveAspectRatio="xMidYMin slice" role="img" aria-labelledby="rules rules-small">
+          <path d="M96 4 Q320 44 544 4"/>
+          <path id="curve" d="M60 28 Q320 76 580 28" style="stroke:none"/>
+          <path id="curve-small" d="M60 64 Q320 108 580 64" style="stroke:none"/>
+          <text text-anchor="middle"><textPath id="rules" href="#curve" startOffset="50%"></textPath></text>
+          <text text-anchor="middle"><textPath id="rules-small" href="#curve-small" startOffset="50%"></textPath></text>
+        </svg>
+        <div id="spot" aria-hidden="true"></div>
+        <p id="sign"><b id="sign-bets"></b><span id="sign-deck"></span></p>
+      </div>
       <div class="seat">
         <div class="cards" id="player-cards"></div>
         <div class="total" id="player-total"></div>
@@ -165,6 +244,7 @@ label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--h
       <div id="message" aria-live="polite"></div>
     </div>
     <div id="rail">
+      <p id="key"><span>2 to 6: <b>+1</b></span><span>7 to 9: <b>0</b></span><span>10 to ace: <b>−1</b></span></p>
       <div id="controls">
         <div id="counter" hidden>
           <span id="count-name">My count</span>
@@ -174,9 +254,9 @@ label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--h
           <span id="left"></span>
         </div>
         <div id="moves">
-          <button id="stand" style="background:var(--stand)">Stand<kbd>S</kbd></button>
-          <button id="hit" style="background:var(--hit)">Hit<kbd>H</kbd></button>
-          <button id="double" style="background:var(--double)">Double<kbd>D</kbd></button>
+          <button id="stand" aria-describedby="player-total dealer-total" style="background-color:var(--stand)">Stand<kbd>S</kbd></button>
+          <button id="hit" aria-describedby="player-total dealer-total" style="background-color:var(--hit)">Hit<kbd>H</kbd></button>
+          <button id="double" aria-describedby="player-total dealer-total" style="background-color:var(--double)">Double<kbd>D</kbd></button>
           <button id="next" class="plain" hidden>Next hand<kbd>N</kbd></button>
         </div>
         <div id="chips" role="group" aria-label="Choose your bet" hidden></div>
@@ -230,6 +310,7 @@ label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--h
       <div id="map"></div>
     </div>
     <p class="soft" id="end-note"></p>
+    <button id="reset"></button>
   </aside>
 </main>
 
@@ -258,18 +339,26 @@ SPOTS[10] = [...SPOTS[9].slice(0, 8), [50, 46], [50, 94]];
 const TEXTS = {
   simple: {
     intro: 'Play against the dealer. After each move, see what the trained agent would have done.',
-    rules: 'Dealer stops at 17. A win pays 1, or 2 after a double',
+    rules: 'Dealer must stand on 17',
+    'rules-small': 'A win pays 1, or 2 after a double',
+    'sign-bets': 'Bet 1',
+    'sign-deck': 'Endless deck',
     'show-name': "Show the agent's view before I move",
     'lost-name': 'points lost to mistakes',
     'same-name': 'moves like the agent',
+    reset: 'Start over from zero',
     'end-note': '"Points lost to mistakes" counts only your decisions, so it stays at zero if you always choose the best move, even when you lose.'
   },
   count: {
     intro: 'One real deck and 1,000 points. Keep the count, choose your bets, and try not to go broke.',
-    rules: 'Dealer stops at 17. A blackjack pays 1.5',
+    rules: 'Blackjack pays 3 to 2',
+    'rules-small': 'Dealer must stand on 17',
+    'sign-bets': 'Bets 1 to 64',
+    'sign-deck': 'One deck, shuffled at the half',
     'show-name': "Show the count and the agents' view",
     'lost-name': 'points lost to wrong moves',
     'same-name': 'correct counts',
+    reset: 'Start over with 1,000 points',
     'end-note': '"Points lost to wrong moves" compares your moves with the agent, for the bet you made. Your bets are not in it, because the right bet depends on your goal. A real deck has no simple exact answer, so the agent is the reference, but it is not perfect.'
   }
 };
@@ -281,29 +370,95 @@ const GROW = 'Make points grow';  // the goal used to judge a bet
 const newStats = points => ({ hands: 0, points, lost: 0, moves: 0, same: 0, counts: 0, right: 0 });
 const allStats = {}, found = new Set();
 let stats;
+
+// Remember the scores in this browser. If it refuses, the game still works and just forgets them.
+const SAVED = 'blackjack-trainer';
+function save() {
+  try {
+    localStorage.setItem(SAVED, JSON.stringify({ ...allStats, found: [...found] }));
+  } catch { /* nothing to do */ }
+}
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED)) || {};
+    for (const name of ['simple', 'count']) {
+      const old = saved[name];
+      if (old && Object.keys(newStats(0)).every(key => Number.isFinite(old[key]))) allStats[name] = old;
+    }
+    for (const key of saved.found || []) if (AGENT.states[key]) found.add(key);
+  } catch { /* start with new scores */ }
+}
 const pause = ms => new Promise(done => setTimeout(done, matchMedia('(prefers-reduced-motion: reduce)').matches ? ms / 3 : ms));
 const signed = (n, digits = 2) => (n < 0 ? '\u2212' : n > 0 ? '+' : '') + Math.abs(n).toFixed(digits);
 const cardName = value => (value === 1 ? 'an ace' : value === 8 ? 'an 8' : 'a ' + value);
 const number = n => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function cardSvg(card, isNew) {
-  const css = isNew ? ' class="new"' : '';
-  if (!card) return `<svg viewBox="0 0 100 140"${css} role="img" aria-label="Hidden card"><defs><pattern id="back" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#1f3f7a"/><rect width="5" height="5" fill="#8fb1e8"/></pattern></defs><rect width="100" height="140" rx="9" fill="#fff"/><rect x="7" y="7" width="86" height="126" rx="5" fill="url(#back)"/></svg>`;
+// A jack, queen or king: half a figure, repeated upside down
+function court(rank, suit, ink) {
+  const [coat, sleeve] = ink === '#c4122f' ? ['#c4122f', '#1f3f7a'] : ['#1f3f7a', '#c4122f'];
+  const line = `stroke="#1c1417" stroke-width=".9" stroke-linejoin="round"`, gold = `fill="#e8b93f" ${line}`;
+  const hat = {
+    11: `<path d="M36 33Q37 23 50 23T64 33Z" fill="${sleeve}" ${line}/><path d="M36 33H64" stroke="#e8b93f" stroke-width="3"/><path d="M61 27Q70 20 71 29Q66 29 61 31Z" ${gold}/>`,
+    12: `<path d="M38 33L36 25L42 28L46 22L50 27L54 22L58 28L64 25L62 33Z" ${gold}/><g fill="#fff" ${line}><circle cx="36" cy="24" r="1.8"/><circle cx="46" cy="21.5" r="1.8"/><circle cx="54" cy="21.5" r="1.8"/><circle cx="64" cy="24" r="1.8"/></g>`,
+    13: `<path d="M37 33L34 22L43 28L50 20L57 28L66 22L63 33Z" ${gold}/><path d="M38 31H62" stroke="${coat}" stroke-width="2"/>`
+  }[rank];
+  const hair = rank === 13 ? `<path d="M40 38Q39 58 50 60Q61 58 60 38Q58 50 50 50T40 38Z" fill="#d9d2c3" ${line}/>` : '';
+  const held = rank === 12 ? `<path d="M71 70Q69 58 71 48" stroke="#16774a" stroke-width="1.8" fill="none"/><circle cx="71" cy="45" r="4.2" fill="${coat}" ${line}/><circle cx="71" cy="45" r="1.4" fill="#e8b93f"/>`
+    : `<path d="M71 70V34" stroke="#1c1417" stroke-width="3"/><path d="M71 70V34" stroke="#e8e4da" stroke-width="1.4"/><path d="M66 60H76" stroke="#e8b93f" stroke-width="3"/>`;
+  const half = `<path d="M23 70V60Q34 50 44 50H56Q66 50 77 60V70Z" fill="${coat}" ${line}/><path d="M50 50H56Q66 50 77 60V70H50Z" fill="${sleeve}"/><path d="M41 50L50 64L59 50Z" ${gold}/><path d="M29 57V70M35 53V70M65 53V70" stroke="#e8b93f" stroke-width="1.6"/>`
+    + `<path d="M37 34Q34 50 40 53H60Q66 50 63 34Z" fill="${rank === 13 ? '#b9b1a0' : rank === 12 ? '#e8b93f' : '#8a5a2b'}" ${line}/><path d="M41 32H59V42Q58 51 50 52Q42 51 41 42Z" fill="#fff" ${line}/>`
+    + `<path d="M44 39H47M53 39H56M50 40V44M47.5 47.5H52.5" stroke="#1c1417" stroke-width="1.1" fill="none"/>${hair}${hat}${held}<text x="30" y="35" font-size="15">${suit}</text>`;
+  return `<g><rect x="23" y="20" width="54" height="100" fill="#fffdf6"/><g>${half}</g><g transform="rotate(180 50 70)">${half}</g><path d="M23 70H77" stroke="#1c1417" stroke-width=".9"/><rect x="23" y="20" width="54" height="100" fill="none" stroke="${ink}" stroke-width="1.4"/></g>`;
+}
+
+function cardSvg(card, css) {
+  if (!card) return `<svg viewBox="0 0 100 140"${css} role="img" aria-label="Hidden card"><defs><pattern id="back" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#a3142a"/><path d="M0 0H10M0 0V10" stroke="#f6dfc8" stroke-width="1.6"/><circle cx="5" cy="5" r="1.3" fill="#f6dfc8"/></pattern></defs><rect width="100" height="140" rx="9" fill="#fffdf6"/><rect x="6" y="6" width="88" height="128" rx="5" fill="url(#back)"/><rect x="10" y="10" width="80" height="120" rx="3" fill="none" stroke="#fffdf6" stroke-width="1.5"/><ellipse cx="50" cy="70" rx="21" ry="27" fill="#a3142a" stroke="#fffdf6" stroke-width="2.5"/><text x="50" y="82" font-size="34" text-anchor="middle" fill="#fffdf6">\u2660</text></svg>`;
   const suit = SUITS[card.suit], rank = RANKS[card.rank], ink = card.suit % 2 ? '#c4122f' : '#1c1417';
-  const corner = `<text x="12" y="21" font-size="${rank === 10 ? 16 : 19}" font-weight="700">${rank}</text><text x="12" y="36" font-size="15">${suit}</text>`;
-  const middle = card.rank > 10
-    ? `<rect x="24" y="22" width="52" height="96" rx="4" fill="${ink}" opacity=".1"/><rect x="24" y="22" width="52" height="96" rx="4" fill="none" stroke="${ink}" stroke-width="1.5"/><text x="50" y="76" font-size="46" font-weight="700">${rank}</text><text x="50" y="104" font-size="24">${suit}</text>`
-    : SPOTS[card.rank].map(([x, y]) => `<text x="${x}" y="${y}" dy=".35em" font-size="${card.rank === 1 ? 54 : 23}"${y > 70 ? ` transform="rotate(180 ${x} ${y})"` : ''}>${suit}</text>`).join('');
-  return `<svg viewBox="0 0 100 140"${css} role="img" aria-label="${rank}${suit}"><rect x=".5" y=".5" width="99" height="139" rx="9" fill="#fff" stroke="#b9a3aa"/><g fill="${ink}" text-anchor="middle" font-family="Georgia, serif">${corner}<g transform="rotate(180 50 70)">${corner}</g>${middle}</g></svg>`;
+  const corner = `<text x="11.5" y="20" font-size="${rank === 10 ? 16 : 19}" font-weight="700">${rank}</text><text x="11.5" y="35" font-size="15">${suit}</text>`;
+  const middle = card.rank > 10 ? court(card.rank, suit, ink)
+    : SPOTS[card.rank].map(([x, y]) => `<text x="${x}" y="${y}" dy=".35em" font-size="${card.rank === 1 ? 62 : 24}"${y > 70 ? ` transform="rotate(180 ${x} ${y})"` : ''}>${suit}</text>`).join('');
+  return `<svg viewBox="0 0 100 140"${css} role="img" aria-label="${rank}${suit}"><rect x=".5" y=".5" width="99" height="139" rx="9" fill="#fffdf6" stroke="#b7ad98"/><g fill="${ink}" text-anchor="middle" font-family="Georgia, serif">${corner}<g transform="rotate(180 50 70)">${corner}</g>${middle}</g></svg>`;
 }
 
 function showCards(who, cards) {
-  const box = $(who + '-cards');
+  const box = $(who + '-cards'), before = shown[who];
   box.style.setProperty('--lap', cards.length < 3 ? '-8px' : cards.length < 6 ? '46px' : '64px');
   if (cards.length < 3) box.style.paddingLeft = '0'; else box.style.paddingLeft = '';
-  box.innerHTML = cards.map((card, i) => cardSvg(card, i >= shown[who])).join('');
+  box.innerHTML = cards.map((card, i) => {
+    if (i < before) return cardSvg(card, '');
+    if (who === 'dealer' && i === 1 && card) return cardSvg(card, ' class="flip"');
+    // The first four cards come one after the other, like at a real table
+    const wait = i < 2 && before === 0 ? (2 * i + (who === 'dealer')) * 110 : 0;
+    return cardSvg(card, ` class="new" style="animation-delay:${wait}ms"`);
+  }).join('');
   shown[who] = cards.length;
+}
+
+// A box of cards seen from the side: the shoe on the right, the played cards on the left
+function cardBox(full, isShoe) {
+  const edges = Array.from({ length: Math.round(26 * full) }, (_, i) => `<path d="M${(isShoe ? 88 - i * 2.5 : 18 + i * 2.5)} 25V57"/>`).join('');
+  const [body, glass] = isShoe ? ['#1b1512', '#3a2f29'] : ['#5b0f1b', '#8d1f30'];
+  return `<svg viewBox="0 0 106 74"><rect x="4" y="12" width="98" height="56" rx="8" fill="${body}"/><rect x="4" y="12" width="98" height="8" rx="4" fill="${glass}"/><rect x="12" y="24" width="82" height="35" rx="3" fill="#0b0706"/><g stroke="#f5ecd8" stroke-width="1.8">${edges}</g><path d="M14 27H92" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>`
+    + (isShoe && full ? '<g transform="rotate(-12 12 60)"><rect x="-1" y="44" width="25" height="24" rx="2.5" fill="#fffdf6"/><rect x="1.5" y="46.5" width="20" height="19" rx="1.5" fill="#a3142a"/><path d="M1.5 56H21.5M11.5 46.5V65.5" stroke="#f6dfc8" stroke-width="1.2"/></g>' : '')
+    + '</svg>';
+}
+
+// The shoe, the played cards, and the chips in the betting circle
+let outcome = null, spotNow = '';
+function renderTable() {
+  const left = mode === 'count' ? deck.left / 52 : 1;
+  $('shoe').innerHTML = cardBox(left, true);
+  $('discard').innerHTML = cardBox(1 - left, false);
+  const chip = (value, i, css = '', x = 0) => `<i class="chip c${value} ${css}" style="--i:${i};--x:${x}">${value}</i>`;
+  const bets = player.length ? Array(bet / stake).fill(stake) : [];
+  let html = bets.map((value, i) => chip(value, i, outcome < 0 ? 'lost' : '')).join('');
+  for (let rest = Math.floor(outcome || 0), i = 0; rest >= 1; i++) {
+    const value = [64, 32, 16, 8, 4, 2, 1].find(v => v <= rest);
+    html += chip(value, i, 'won', 1);
+    rest -= value;
+  }
+  if (html !== spotNow) $('spot').innerHTML = spotNow = html;
 }
 
 function totalText(hand) {
@@ -368,8 +523,21 @@ function render() {
   $('hands').textContent = plural(stats.hands, 'hand');
   $('lost').textContent = stats.lost.toFixed(2);
   $('same').textContent = mode === 'simple' ? `${stats.same}/${stats.moves}` : `${stats.right}/${stats.counts}`;
+  renderTable();
   renderCount();
   renderAgent();
+  keepPlace();
+}
+
+// The buttons change during a hand. Someone who uses the Tab key must not lose their place.
+let atControls = false;
+function keepPlace() {
+  const now = document.activeElement;
+  if (!atControls || ($('controls').contains(now) && now.matches(':enabled') && now.offsetParent)) return;
+  const chips = [...$('chips').children].filter(chip => !chip.disabled);
+  const next = phase === 'bet' ? chips.find(chip => Number(chip.dataset.bet) === stake) || chips[0]
+    : phase === 'play' ? $('stand') : $('next').hidden ? null : $('next');
+  if (next) next.focus({ preventScroll: true });
 }
 
 function renderCount() {
@@ -397,7 +565,7 @@ function renderBets(help) {
   for (const chip of $('chips').children) {
     const bet = Number(chip.dataset.bet);
     chip.disabled = bet > stats.points;
-    chip.className = help && phase === 'bet' && bet === view.bets[GROW] ? 'advice' : '';
+    chip.className = `chip c${bet}` + (help && phase === 'bet' && bet === view.bets[GROW] ? ' advice' : '');
   }
   $('bets-text').textContent = 'Three agents learned from the same hands, with three different goals. '
     + (view ? `With ${number(view.points)} points, they bet:` : 'Place your bet to see theirs.');
@@ -407,11 +575,11 @@ function renderBets(help) {
     + (view ? 'Below, the typical change of your points after 100 hands like this one, for each bet:' : '');
   const changes = view ? BETTING.bets.map(bet => (bet > view.points ? null : Math.exp(100 * growth(bet, view)) - 1)) : [];
   // Very big losses are cut, so that the other bars stay visible
-  const highest = Math.min(Math.max(...changes.map(Math.abs)), Math.max(...changes) > 0 ? 3 * Math.max(...changes) : Infinity);
+  const highest = Math.min(Math.max(...changes.map(Math.abs)), Math.max(...changes) > 0 ? Math.max(3 * Math.max(...changes), 0.01) : Infinity);
   $('growth').innerHTML = changes.map((change, i) => {
     const bet = BETTING.bets[i], bar = change === null ? '' : `<i style="height:${Math.min(1, Math.abs(change) / highest) * 100}%"></i>`;
     return `<span${bet === view.amount ? ' class="here"' : ''}><div class="up">${change > 0 ? bar : ''}</div><div>${change > 0 ? '' : bar}</div>`
-      + `<b>${bet}</b><small>${change === null ? '' : signed(change * 100, Math.abs(change) < 0.0995 ? 1 : 0) + '%'}</small></span>`;
+      + `<b>${bet}</b><small>${change === null ? '' : signed(change * 100, Math.abs(change) < 0.001 ? 2 : Math.abs(change) < 0.0995 ? 1 : 0) + '%'}</small></span>`;
   }).join('');
 }
 
@@ -434,11 +602,11 @@ function renderAgent() {
 
 function showBetView(view) {
   const { amount, perDeck, points, bets } = view, was = amount ? 'was' : 'is';
-  const edge = perDeck === 5 ? ' or more' : perDeck === -5 ? ' or less' : '';
+  const edge = perDeck === 5 ? 'at least ' : perDeck === -5 ? 'at most ' : '';
   $('verdict-title').textContent = !amount ? `To make your points grow, bet ${bets[GROW]}`
     : view.risky ? 'A risky bet' : amount === bets[GROW] ? 'The bet that makes points grow'
     : amount < bets[GROW] ? 'A careful bet' : 'A bold bet';
-  $('verdict-text').textContent = `The count ${was} ${signed(view.count, 0)}, or ${signed(perDeck, 0)}${edge} per deck. `
+  $('verdict-text').textContent = `The count ${was} ${signed(view.count, 0)}, or ${edge}${signed(perDeck, 0)} per deck. `
     + `The next hand ${was} worth ${signed(view.worth, 3)} points for each point you bet.`
     + (!view.risky ? '' : view.worth < 0 ? ' When this is negative, a bigger bet only loses more.'
       : ` With ${number(points)} points, bets of ${amount} would make them shrink in the long run, even if they win on average.`);
@@ -535,7 +703,7 @@ function placeBet(amount) {
 async function deal() {
   player = [take(), take()];
   dealer = [take(), take(false)];
-  bet = stake; choices = mode === 'count' ? [last] : []; phase = 'play'; shown = { player: 0, dealer: 0 };
+  outcome = null; bet = stake; choices = mode === 'count' ? [last] : []; phase = 'play'; shown = { player: 0, dealer: 0 };
   askMove();
   const early = mode === 'count' ? blackjackResult(player, dealer, bet) : null;
   if (early !== null) return dealerTurn(early > 0 ? 'Blackjack' : early < 0 ? 'The dealer has a blackjack' : 'Two blackjacks');
@@ -589,6 +757,7 @@ function finish() {
   const risky = mode === 'count' && choices[0].risky, lucky = reward > 0 ? 'You got lucky: ' : '';
   if (cost >= CLOSE) last = worst;
   else if (risky) last = choices[0];
+  outcome = reward;
   stats.hands++;
   stats.points += reward;
   const title = reward > 0 ? `You win ${plural(reward, 'point')}` : reward < 0 ? `You lose ${plural(-reward, 'point')}` : 'Draw';
@@ -606,9 +775,11 @@ function finish() {
   if (mode === 'count' && stats.points < 1) {  // not enough for the smallest bet
     stats.points = 0;
     phase = 'broke';
+    save();
     say('You are broke', `You lost your ${number(BETTING.start)} points in ${plural(stats.hands, 'hand')}. ${text}`);
     return render();
   }
+  save();
   phase = mode === 'count' ? 'bet' : 'done';
   if (mode === 'count' && shuffleIfNeeded(deck)) {
     guess = 0;
@@ -624,6 +795,8 @@ function setMode(next) {
   last = null;
   choices = [];
   stake = bet = 1;
+  outcome = null;
+  sure = false;
   const counting = mode === 'count';
   stats = allStats[mode] ??= newStats(counting ? BETTING.start : 0);
   document.body.dataset.mode = mode;
@@ -642,13 +815,23 @@ function setMode(next) {
   phase = 'bet';
   shown = { player: 0, dealer: 0 };
   if (stats.points < 1) return startAgain();
-  say('Place your bet', `You have ${number(stats.points)} points. The deck is full, so the count is 0.`);
+  say('Place your bet', `You have ${number(stats.points)} points${stats.hands ? ` after ${plural(stats.hands, 'hand')}` : ''}. The deck is full, so the count is 0.`);
   render();
 }
 
 function startAgain() {
-  delete allStats.count;
-  setMode('count');
+  delete allStats[mode];
+  if (mode === 'simple') found.clear();
+  setMode(mode);
+  save();
+}
+
+// Losing a saved score by accident would be sad, so ask twice
+let sure = false;
+function askReset() {
+  if (sure) return startAgain();
+  sure = true;
+  $('reset').textContent = 'Click again to confirm';
 }
 
 function changeGuess(change) {
@@ -659,6 +842,7 @@ function changeGuess(change) {
 
 NAMES.forEach((name, move) => $(name).addEventListener('click', () => play(move)));
 $('next').addEventListener('click', () => (phase === 'broke' ? startAgain() : deal()));
+$('reset').addEventListener('click', askReset);
 $('mode-simple').addEventListener('click', () => mode === 'simple' || setMode('simple'));
 $('mode-count').addEventListener('click', () => mode === 'count' || setMode('count'));
 $('less').addEventListener('click', () => changeGuess(-1));
@@ -669,7 +853,9 @@ $('show').addEventListener('change', () => {
   renderCount();
   renderAgent();
 });
+addEventListener('focusin', event => { atControls = $('controls').contains(event.target); });
 addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault();  // holding Enter must not play for you
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
   const move = { s: STAND, h: HIT, d: DOUBLE }[event.key.toLowerCase()];
   if (move !== undefined) play(move);
@@ -683,6 +869,8 @@ if ([typeof STAND, typeof AGENT, typeof COUNTING_AGENT, typeof BETTING].includes
 } else {
   $('chips').innerHTML = BETTING.bets.map(bet => `<button data-bet="${bet}" aria-label="Bet ${bet}">${bet}</button>`).join('');
   for (const chip of $('chips').children) chip.addEventListener('click', () => placeBet(Number(chip.dataset.bet)));
+  $('rack').innerHTML = [64, 32, 16, 8, 4, 2, 1].map(value => `<i class="c${value}"></i>`).join('');
+  load();
   setMode(location.hash === '#count' ? 'count' : 'simple');
 }
 }
