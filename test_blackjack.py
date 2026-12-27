@@ -240,9 +240,27 @@ def test_network_needs_fewer_hands_than_the_table():
     assert scores["Neural network"] > scores["Table"] + 0.03
 
 
+def read_agent(name):
+    text = (Path(__file__).parent / "web" / name).read_text(encoding="utf-8")
+    return json.loads(text[text.index("= {") + 2:text.index("};") + 1])
+
+
+def test_web_page_has_the_counting_agent():
+    data = read_agent("counting_agent.js")
+    Q = counting.new_table(counting.LEVELS)
+    for situation, values in data["states"].items():
+        total, card, ace = map(int, situation.split(","))
+        Q[:, total, card, ace] = values
+    assert set(data["states"]) == {f"{t},{c},{int(a)}" for t, c, a in solve()[1]}
+    results = counting.results_by_count(1, 4_000_000, Q, *counting.new_deck(1),
+                                        counting.LEVELS, 0.5)
+    assert abs(counting.average(results) - data["score"]) < 0.0025
+    bets = np.where(np.array(data["byCount"]) > 0, data["bigBet"], 1)
+    assert abs(counting.with_bets(results, bets)[0] - data["betScore"]) < 0.012
+
+
 def test_web_page_has_the_trained_agent():
-    text = (Path(__file__).parent / "web" / "agent.js").read_text(encoding="utf-8")
-    data = json.loads(text[text.index("{"):text.index("};") + 1])
+    data = read_agent("agent.js")
     answers = solve(can_double=True)[1]
     assert len(data["states"]) == len(answers)
 

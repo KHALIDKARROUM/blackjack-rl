@@ -11,14 +11,16 @@ the values come from. The network is written with numpy only, to see how it work
 import os
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")  # each run uses one core; set before numpy loads
+import json
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import numpy as np
 
 import charts
 import exact
-from counting import LEVELS, PLAYED, average, new_deck, new_table, test, train
+from counting import (BET_HANDS, BET_PARTS, BIG_BET, LEVELS, PLAYED, average, new_deck,
+                      new_table, test, train, with_bets)
 
 HIDDEN = 32     # neurons in the hidden layer
 RATE = 0.0005   # size of each learning step
@@ -85,7 +87,7 @@ class Network:
 
 
 def one_run(job):
-    """Train one agent. Returns its scores, 16 against a 10 by count, and its training time."""
+    """Train one agent. Returns its scores with their times, 16 against a 10, and its table."""
     name, seed = job
     # The average result and the number of tries. The table plays with these averages.
     # The network learns from them: it is the same as learning again from every past hand.
@@ -114,7 +116,28 @@ def one_run(job):
         stand, hit, _ = policy[:, 16, 10, 0].T
         gaps[target] = stand - hit
         scores.append((average(test(10_000, 5_000_000, 2, policy, 1)), seconds))
-    return scores, gaps
+    return scores, gaps, policy
+
+
+def save_for_web(Q, path):
+    """Save the agent that counts cards for the page in web/, with the value of each count."""
+    with ThreadPoolExecutor((os.cpu_count() or 2) // 2 or 1) as pool:
+        learned = test(20_000, BET_HANDS, BET_PARTS, Q, 1, pool)  # what each count is worth
+        results = test(30_000, BET_HANDS, BET_PARTS, Q, 1, pool)  # new hands, to test the bets
+    values = learned[:, 1] / learned[:, 0]
+    score, bet_score = average(results), with_bets(results, np.where(values > 0, BIG_BET, 1))[0]
+    rows = [f'"{total},{card},{int(ace)}": '
+            + json.dumps(Q[:, total, card, int(ace)].round(4).tolist(), separators=(",", ":"))
+            for total, card, ace in sorted(exact.solve()[1])]
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write("// Made by network.py. For each situation, one list per count from -5 to +5:\n"
+                   "// the value of stand, hit, double. byCount: the value of the next hand.\n"
+                   f'const COUNTING_AGENT = {{"hands": {CHECKPOINTS[-1]}, "score": {score:.5f}, '
+                   f'"betScore": {bet_score:.5f}, "bigBet": {BIG_BET},\n'
+                   f'"byCount": {json.dumps(values.round(5).tolist())}, "states": {{\n'
+                   + ",\n".join(rows) + "\n}};\n"
+                   'if (typeof module !== "undefined") module.exports = COUNTING_AGENT;\n')
+    return score, bet_score
 
 
 if __name__ == "__main__":
@@ -145,3 +168,9 @@ if __name__ == "__main__":
 
     charts.network(CHECKPOINTS, curves, gaps, truth, "network.png")
     print("\nSaved network.png")
+
+    # The page uses the mean of the networks, which is steadier than one of them
+    mean = np.mean([runs["Neural network", seed][2] for seed in range(1, RUNS + 1)], axis=0)
+    score, bet_score = save_for_web(mean, "web/counting_agent.js")
+    print(f"Saved web/counting_agent.js, used by the page web/index.html. "
+          f"Its score: {score:+.4f} always betting 1, {bet_score:+.4f} betting 1 or {BIG_BET}")

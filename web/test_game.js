@@ -1,7 +1,11 @@
-// Checks that the page plays by the same rules as blackjack.py. Run: node web/test_game.js
+// Checks that the page plays by the same rules as the Python games. Run: node web/test_game.js
 const assert = require('assert');
-const { STAND, HIT, DOUBLE, draw, score, allowedMoves, dealerDraws, result, situation, bestMove } = require('./game.js');
+const {
+  STAND, HIT, DOUBLE, draw, score, allowedMoves, dealerDraws, result, situation, bestMove,
+  newDeck, drawFrom, countCard, shuffleIfNeeded, countPerDeck, blackjackResult
+} = require('./game.js');
 const AGENT = require('./agent.js');
+const COUNTING_AGENT = require('./counting_agent.js');
 const hand = (...ranks) => ranks.map(rank => ({ rank, suit: 0 }));
 
 // Scores
@@ -22,13 +26,47 @@ assert.strictEqual(result(hand(10, 8), hand(10, 8), 2), 0);
 assert.strictEqual(result(hand(5, 6, 2), hand(10, 7), 2), -2);
 assert.strictEqual(situation(hand(1, 6), hand(13, 5)), '17,10,1');
 
-// Every situation has numbers for the agent and the answer key
-assert.strictEqual(Object.keys(AGENT.states).length, 280);
+// The real deck: 52 different cards, and a count that ends at 0
+const full = newDeck(), seen = new Set();
+while (full.left) {
+  const card = drawFrom(full);
+  countCard(full, card);
+  seen.add(card);
+}
+assert.strictEqual(seen.size, 52);
+assert.strictEqual(full.count, 0);
+assert.strictEqual(shuffleIfNeeded({ left: 26 }), false);
+assert.strictEqual(shuffleIfNeeded(full), true);
+assert.strictEqual(full.left, 52);
+assert.strictEqual(countPerDeck({ left: 26, count: 1 }), 2);
+assert.strictEqual(countPerDeck({ left: 26, count: -1 }), -2);
+assert.strictEqual(countPerDeck({ left: 40, count: 8 }), 5);
 
-// Play the agent's strategy: the average must match its exact score from Python
-const hands = 3_000_000;
-let sum = 0, squares = 0;
-for (let i = 0; i < hands; i++) {
+// Blackjacks
+assert.strictEqual(blackjackResult(hand(1, 13), hand(10, 9), 8), 12);
+assert.strictEqual(blackjackResult(hand(1, 13), hand(1, 10), 8), 0);
+assert.strictEqual(blackjackResult(hand(10, 9), hand(1, 10), 8), -8);
+assert.strictEqual(blackjackResult(hand(10, 9), hand(10, 9), 8), null);
+
+// Every situation has numbers for the agents and the answer key
+assert.strictEqual(Object.keys(AGENT.states).length, 280);
+assert.strictEqual(Object.keys(COUNTING_AGENT.states).length, 280);
+assert(Object.values(COUNTING_AGENT.states).every(counts => counts.length === 11));
+
+// Play a strategy many times: the average must match its score from Python
+function check(name, hands, playHand, expected) {
+  let sum = 0, squares = 0;
+  for (let i = 0; i < hands; i++) {
+    const reward = playHand();
+    sum += reward;
+    squares += reward * reward;
+  }
+  const average = sum / hands, error = Math.sqrt(squares / hands - average ** 2) / Math.sqrt(hands);
+  console.log(`${name}: ${average.toFixed(4)} over ${hands.toLocaleString('en-US')} hands, in Python ${expected}`);
+  assert(Math.abs(average - expected) < 4 * error, 'the page and Python do not play the same game');
+}
+
+function simpleHand() {
   const player = [draw(), draw()], dealer = [draw(), draw()];
   let bet = 1, move = HIT;
   while (move === HIT && score(player).total < 21) {
@@ -37,11 +75,28 @@ for (let i = 0; i < hands; i++) {
     if (move !== STAND) player.push(draw());
   }
   if (score(player).total <= 21) while (dealerDraws(dealer)) dealer.push(draw());
-  const reward = result(player, dealer, bet);
-  sum += reward;
-  squares += reward * reward;
+  return result(player, dealer, bet);
 }
-const average = sum / hands, error = Math.sqrt(squares / hands - average ** 2) / Math.sqrt(hands);
-console.log(`Agent's strategy: ${average.toFixed(4)} over ${hands.toLocaleString('en-US')} hands, exact ${AGENT.score}`);
-assert(Math.abs(average - AGENT.score) < 4 * error, 'the page and blackjack.py do not play the same game');
+
+const deck = newDeck();
+function countingHand(bigBet) {
+  const show = card => (countCard(deck, card), card);
+  shuffleIfNeeded(deck);
+  let bet = COUNTING_AGENT.byCount[countPerDeck(deck) + 5] > 0 ? bigBet : 1, move = HIT;
+  const player = [show(drawFrom(deck)), show(drawFrom(deck))], dealer = [show(drawFrom(deck)), drawFrom(deck)];
+  const early = blackjackResult(player, dealer, bet);
+  while (early === null && move === HIT && score(player).total < 21) {
+    move = bestMove(COUNTING_AGENT.states[situation(player, dealer)][countPerDeck(deck) + 5], allowedMoves(player));
+    if (move === DOUBLE) bet *= 2;
+    if (move !== STAND) player.push(show(drawFrom(deck)));
+  }
+  show(dealer[1]);
+  if (early !== null) return early;
+  if (score(player).total <= 21) while (dealerDraws(dealer)) dealer.push(show(drawFrom(deck)));
+  return result(player, dealer, bet);
+}
+
+check('Simple game', 3_000_000, simpleHand, AGENT.score);
+check('Counting game, always betting 1', 3_000_000, () => countingHand(1), COUNTING_AGENT.score);
+check('Counting game, betting 1 or 8', 3_000_000, () => countingHand(8), COUNTING_AGENT.betScore);
 console.log('All page checks passed');

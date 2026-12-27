@@ -11,15 +11,18 @@ It is a small project to understand reinforcement learning (RL): Monte Carlo met
 - **The agents almost reach perfect play.** After 1 million hands, they lose 0.035 per hand on average, against 0.034 for the best possible strategy.
 - **Counting cards can beat the dealer.** With one deck, an agent that counts and bets 1 or 8 wins 0.03 per hand on average.
 - **A neural network learns from about 10 times fewer hands** than a table, but it does not save computing time here.
-- **You can [play too](https://khalidkarroum.github.io/blackjack-rl/web/)**, and compare each of your moves with the trained agent.
+- **You can [play too](https://khalidkarroum.github.io/blackjack-rl/web/)**, compare each of your moves with a trained agent, and learn to count cards.
 
 ## Play it yourself
 
-![The page during a game: the cards on the left, and what the agent thinks of each move on the right](page.png)
+![The counting game: the cards and the count on the left, and the agent's advice for the next bet on the right](page.png)
 
-**[Play it online](https://khalidkarroum.github.io/blackjack-rl/web/)**, or download the project and open `web/index.html` in a browser. There is nothing to install. You play against the dealer, and after each move the page shows what the trained agent would have done, and how much each move is worth.
+**[Play it online](https://khalidkarroum.github.io/blackjack-rl/web/)**, or download the project and open `web/index.html` in a browser. There is nothing to install. The page has two games:
 
-It also separates luck from skill: you see your points, and next to them the points you lost to mistakes. A good decision can still lose. The page uses the simpler game, with an endless deck.
+- **Simple game:** an endless deck. After each move, the page shows what the trained agent would have done, and how much each move is worth.
+- **[Count cards](https://khalidkarroum.github.io/blackjack-rl/web/#count):** one real deck. You keep the count and choose to bet 1 or 8 before each hand. The page tells you if your count was right, and if your bet and your moves were good.
+
+Both games separate luck from skill: you see your points, and next to them the points you lost to mistakes. A good decision can still lose.
 
 ## Main results
 
@@ -132,14 +135,14 @@ You can also run each part alone, after `pip install -r requirements.txt`:
 
 | Command | What it does | Time |
 |---|---|---|
-| `python train.py` | Trains the Monte Carlo agent, draws its charts and updates the web page | 30 seconds |
+| `python train.py` | Trains the Monte Carlo agent, draws its charts and updates the simple game of the web page | 30 seconds |
 | `python compare.py` | Compares Monte Carlo and Q-learning with double down | 1 minute |
 | `python compare.py first` | Same comparison, with only hit and stand | 1 minute |
 | `python fading.py` | Tests three ways to explore | 1 minute |
 | `python counting.py` | Trains the agent that counts cards, with one deck | 1 minute |
 | `python counting.py 6` | Same, with six decks | 1 minute |
 | `python experiments.py` | Shows what happens without exploration, with less data, or without the dealer's card | 2 minutes |
-| `python network.py` | Compares a neural network with the table, with one deck | 1 minute |
+| `python network.py` | Compares a neural network with the table, with one deck, and updates the counting game of the web page | 1 minute |
 | `python baseline.py` | Scores the simple players | 10 seconds |
 | `python test_blackjack.py` | Checks the games and the agents | 30 seconds |
 | `node web/test_game.js` | Checks that the page follows the same rules (needs Node.js) | A few seconds |
