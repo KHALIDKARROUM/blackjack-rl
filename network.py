@@ -140,6 +140,18 @@ def save_for_web(Q, path):
     return score, bet_score
 
 
+def load_from_web(path):
+    """Read an agent saved by save_for_web. Returns its table, and everything in the file."""
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    data = json.loads(text[text.index("= {") + 2:text.index("};") + 1])
+    Q = new_table(LEVELS)
+    for situation, values in data["states"].items():
+        total, card, ace = map(int, situation.split(","))
+        Q[:, total, card, ace] = values
+    return Q, data
+
+
 if __name__ == "__main__":
     jobs = [(name, seed) for name in AGENTS for seed in range(1, RUNS + 1)]
     with ProcessPoolExecutor(min(len(jobs), (os.cpu_count() or 2) // 2 or 1)) as pool:

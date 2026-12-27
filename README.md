@@ -11,6 +11,7 @@ It is a small project to understand reinforcement learning (RL): Monte Carlo met
 - **The agents almost reach perfect play.** After 1 million hands, they lose 0.035 per hand on average, against 0.034 for the best possible strategy.
 - **Counting cards can beat the dealer.** With one deck, an agent that counts and bets 1 or 8 wins 0.03 per hand on average.
 - **A neural network learns from about 10 times fewer hands** than a table, but it does not save computing time here.
+- **An agent only learns what you reward.** The agent that wins the most on average is also the one that goes broke most often. Changing its goal fixes this.
 - **You can [play too](https://khalidkarroum.github.io/blackjack-rl/web/)**, compare each of your moves with a trained agent, and learn to count cards.
 
 ## Play it yourself
@@ -103,6 +104,27 @@ Both agents count cards, play with one deck and always bet 1. The scores are the
 
 ![Learning with a network and with a table, and their answers for 16 against a 10](network.png)
 
+## Can the agent keep its points?
+
+**Yes, but only when its goal says so, and when it starts with enough points.**
+
+The agent that counts cards wins on average, but it bets 8 even when it has almost nothing left. In [betting.py](betting.py), it sees how many points it has, and learns to choose its bet, from 1 to 64. It plays the cards as before.
+
+Three agents learn from the same 80 million hands. Only their goal (the reward) is different. Then 4,000 new players follow each one, for 20,000 hands or until they are broke:
+
+| Start with 1,000 points | Went broke | The middle player ends with | Average |
+|---|---:|---:|---:|
+| Always 1 or 8 | 4% | 1,640 | 1,624 |
+| Goal: win the most points | **68%** | 0 | 3,440 |
+| Goal: make points grow | 2% | **2,029** | 3,558 |
+| Goal: be careful | **0%** | 1,666 | 2,017 |
+
+1. **The average hides the losers.** "Win the most points" sounds like the right goal, and its average is high. But a few lucky players win a lot, and two out of three lose everything.
+2. **To grow, bet a share of what you have.** The second goal rewards the growth of the points, in percent (their logarithm). The agent then bets more when the count is high and when it has more points. This is close to a known rule, the Kelly criterion, but nobody told the agent.
+3. **A good strategy cannot replace a small start.** With 100 points, 64% of the players still go broke, against 77% with bets of 1 or 8. The smallest bet is already too big for them.
+
+![The bets that make points grow, and the players who go broke with each goal](betting.png)
+
 ## How the agents learn
 
 For each situation (my total, the dealer's visible card, and whether I have an ace counted as 11), an agent keeps the average result of each move. It then plays the best one.
@@ -129,7 +151,7 @@ python run.py
 
 It trains the agent while you watch its score improve, then opens the game in your browser so you can play against it. This takes about 30 seconds. If the libraries are missing, it first installs them in a `.venv` folder inside the project, so nothing else on your computer changes. On macOS or Linux, the command may be `python3 run.py`.
 
-To run the checks and all the experiments too, and draw every chart of this page again, use `python run.py all` (about 10 minutes).
+To run the checks and all the experiments too, and draw every chart of this page again, use `python run.py all` (about 11 minutes).
 
 You can also run each part alone, after `pip install -r requirements.txt`:
 
@@ -143,6 +165,7 @@ You can also run each part alone, after `pip install -r requirements.txt`:
 | `python counting.py 6` | Same, with six decks | 1 minute |
 | `python experiments.py` | Shows what happens without exploration, with less data, or without the dealer's card | 2 minutes |
 | `python network.py` | Compares a neural network with the table, with one deck, and updates the counting game of the web page | 1 minute |
+| `python betting.py` | Learns how much to bet with three different goals | 1 minute |
 | `python baseline.py` | Scores the simple players | 10 seconds |
 | `python test_blackjack.py` | Checks the games and the agents | 30 seconds |
 | `node web/test_game.js` | Checks that the page follows the same rules (needs Node.js) | A few seconds |
@@ -157,6 +180,7 @@ Times are approximate, on a recent laptop.
 - [q_agent.py](q_agent.py): the Q-learning agent.
 - [counting.py](counting.py): the real deck, and the agent that counts cards.
 - [network.py](network.py): the neural network, and its comparison with the table.
+- [betting.py](betting.py): the agent that chooses its bet from the count and its points.
 - [exact.py](exact.py): the perfect strategy, used for grading.
 - [charts.py](charts.py): the drawing code.
 - [web/](web): the page where you can play.

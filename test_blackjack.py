@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+import betting
 import blackjack
 import counting
 import network
@@ -240,17 +241,34 @@ def test_network_needs_fewer_hands_than_the_table():
     assert scores["Neural network"] > scores["Table"] + 0.03
 
 
+def test_goals_change_the_bets():
+    """With 55% wins, points grow the fastest with bets of 10% of the points."""
+    seen = np.array([[0, 45, 0, 55, 0, 0], [0, 55, 0, 45, 0, 0]])
+    bets = {name: betting.learn_bets(seen, goal) for name, goal in betting.GOALS.items()}
+    assert bets["Make points grow"][0, 100] == 8  # the choice nearest to 10
+    assert bets["Win the most points"][0, 100] == 32  # the most that a double allows
+    assert bets["Be careful"][0, 100] == 4
+    for table in bets.values():
+        assert (table[1] == 1).all()  # never more than the minimum in a losing game
+        points = np.arange(table.shape[1])
+        assert ((table == 1) | (2 * table < points)).all()
+
+
+def test_players_stop_when_broke():
+    Q = network.load_from_web(Path(__file__).parent / "web" / "counting_agent.js")[0]
+    bets = np.full((2 * counting.LEVELS + 1, betting.MOST_POINTS + 1), 8)
+    ends = betting.final_points(1, 200, 5_000, 20, bets, Q, *counting.new_deck(1), 0.5)
+    assert ends.min() == 0 and (ends == 0).mean() > 0.5
+    assert (betting.final_points(1, 5, 0, 20, bets, Q, *counting.new_deck(1), 0.5) == 20).all()
+
+
 def read_agent(name):
     text = (Path(__file__).parent / "web" / name).read_text(encoding="utf-8")
     return json.loads(text[text.index("= {") + 2:text.index("};") + 1])
 
 
 def test_web_page_has_the_counting_agent():
-    data = read_agent("counting_agent.js")
-    Q = counting.new_table(counting.LEVELS)
-    for situation, values in data["states"].items():
-        total, card, ace = map(int, situation.split(","))
-        Q[:, total, card, ace] = values
+    Q, data = network.load_from_web(Path(__file__).parent / "web" / "counting_agent.js")
     assert set(data["states"]) == {f"{t},{c},{int(a)}" for t, c, a in solve()[1]}
     results = counting.results_by_count(1, 4_000_000, Q, *counting.new_deck(1),
                                         counting.LEVELS, 0.5)

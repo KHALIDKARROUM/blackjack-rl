@@ -1,4 +1,6 @@
 """Drawing code only. There is no RL in this file."""
+from statistics import median
+
 import matplotlib
 
 matplotlib.use("Agg")  # draw to files, no window needed
@@ -167,6 +169,54 @@ def network(hands, curves, gaps, truth, path):
         spine.set_visible(False)
     right.legend(loc="upper left", frameon=False)
     fig.tight_layout(w_pad=4)
+    fig.savefig(path, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def betting(rows, bets, ends, start, hands, path):
+    """Left: the bets that make points grow. Right: what happens with each goal."""
+    fig, (left, right) = plt.subplots(1, 2, figsize=(13, 5), dpi=150)
+    top = len(bets) // 2
+    shades = {bet: 0.12 + 0.88 * i / 6 for i, bet in enumerate([1, 2, 4, 8, 16, 32, 64])}
+    for y, column in enumerate(bets.T):
+        for x, bet in enumerate(column):
+            left.add_patch(Rectangle((x + 0.03, y + 0.03), 0.94, 0.94, linewidth=0,
+                                     color=BLUE, alpha=shades[bet]))
+            left.text(x + 0.5, y + 0.52, bet, ha="center", va="center", weight="bold",
+                      color="white" if shades[bet] > 0.6 else INK)
+    left.set_xlim(0, len(bets))
+    left.set_ylim(len(rows), 0)
+    counts = [f"{c:+d}".replace("-", "\u2212") if c else "0" for c in range(-top, top + 1)]
+    left.set_xticks([x + 0.5 for x in range(len(bets))], counts)
+    left.set_yticks([y + 0.5 for y in range(len(rows))], [f"{points:,}" for points in rows])
+    title = {"loc": "left", "fontsize": 14, "weight": "bold", "pad": 14}
+    left.set_title("To make points grow: bet more when the count\n"
+                   "is high and when you have more points", **title)
+    left.set_xlabel("Count per deck left, before the cards are dealt", color=SOFT_INK)
+    left.set_ylabel("Points the agent has", color=SOFT_INK)
+
+    broke = [100 * (end == 0).mean() for end in ends.values()]
+    colors = [AXIS if "Always" in name else BLUE for name in ends]
+    right.barh(range(len(ends)), broke, height=0.4, color=colors, zorder=2)
+    for y, (end, share) in enumerate(zip(ends.values(), broke)):
+        right.annotate(f"{share:.0f}% broke. The middle player ends with {median(end):,.0f}. "
+                       f"Average {end.mean():,.0f}",
+                       (0, y), xytext=(0, -23), textcoords="offset points", va="center",
+                       color=SOFT_INK, fontsize=9.5)
+    right.set_yticks(range(len(ends)), list(ends))
+    right.set_ylim(len(ends) - 0.3, -0.5)
+    right.set_xlim(0, 100)
+    right.xaxis.set_major_formatter(lambda x, _: f"{x:.0f}%")
+    right.set_title("The goal decides who goes broke\n"
+                    f"(start with {start:,} points, {hands:,} hands)", **title)
+    right.set_xlabel("Players who lost everything", color=SOFT_INK)
+    right.grid(axis="x", color=GRID, linewidth=1)
+    right.set_axisbelow(True)
+    for ax in (left, right):
+        ax.tick_params(colors=SOFT_INK, length=0)
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+    fig.tight_layout(w_pad=3)
     fig.savefig(path, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
