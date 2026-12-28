@@ -77,6 +77,8 @@ function load() {
 }
 const pause = ms => new Promise(done => setTimeout(done, matchMedia('(prefers-reduced-motion: reduce)').matches ? ms / 3 : ms));
 const signed = (n, digits = 2) => (n < 0 ? '\u2212' : n > 0 ? '+' : '') + Math.abs(n).toFixed(digits);
+// The count per deck stops at -5 and +5, so these two mean "or less" and "or more"
+const perDeckText = n => (n === 5 ? 'at least ' : n === -5 ? 'at most ' : '') + signed(n, 0);
 const cardName = value => (value === 1 ? 'an ace' : value === 8 ? 'an 8' : 'a ' + value);
 const number = n => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -321,11 +323,10 @@ function renderAgent() {
 
 function showBetView(view) {
   const { amount, perDeck, points, bets } = view, was = amount ? 'was' : 'is';
-  const edge = perDeck === 5 ? 'at least ' : perDeck === -5 ? 'at most ' : '';
   $('verdict-title').textContent = !amount ? `To make your points grow, bet ${bets[GROW]}`
     : view.risky ? 'A risky bet' : amount === bets[GROW] ? 'The bet that makes points grow'
     : amount < bets[GROW] ? 'A careful bet' : 'A bold bet';
-  $('verdict-text').textContent = `The count ${was} ${signed(view.count, 0)}, or ${edge}${signed(perDeck, 0)} per deck. `
+  $('verdict-text').textContent = `The count ${was} ${signed(view.count, 0)}, or ${perDeckText(perDeck)} per deck. `
     + `The next hand ${was} worth ${signed(view.worth, 3)} points for each point you bet.`
     + (!view.risky ? '' : view.worth < 0 ? ' When this is negative, a bigger bet only loses more.'
       : ` With ${number(points)} points, bets of ${amount} would make them shrink in the long run, even if they win on average.`);
@@ -340,7 +341,7 @@ function showMoveView(view, before) {
   const seen = view.why && view.move === view.secondMove;
   let title = `${agent} would ${NAMES[view.agentMove]}`, text;
   if (before) {
-    text = `You have ${hand}.` + (counting ? ` The count per deck is ${signed(countPerDeck(deck), 0)}.` : '');
+    text = `You have ${hand}.` + (counting ? ` The count per deck is ${perDeckText(countPerDeck(deck))}.` : '');
   } else {
     if (view.move === view.agentMove) title = `Same move as ${agent.toLowerCase()}`;
     else if (seen) title = 'Same move as the agent that sees every card';
@@ -371,7 +372,7 @@ function showMoveView(view, before) {
 function renderMap(here) {
   const counting = mode === 'count', all = $('show').checked;
   const ace = here.split(',')[2], cards = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1];
-  $('map-title').textContent = "The agent's first moves" + (counting ? ` when the count per deck is ${signed(countPerDeck(deck), 0)}` : '');
+  $('map-title').textContent = "The agent's first moves" + (counting ? ` when the count per deck is ${perDeckText(countPerDeck(deck))}` : '');
   $('map-text').textContent = `Hands ${ace === '1' ? 'with' : 'without'} an ace that counts as 11. `
     + 'Your total is on the left, the dealer\u2019s card on top.'
     + (all ? '' : ` Squares fill in as you play: ${found.size} of 260 found.`);
