@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --stand: #c4500f; --hit: #1f6bc7; --double: #007d68;
+  --stand: #b3243b; --hit: #1f63b5; --double: #a87613; --on-gold: #1d1404;
   --brass: #dcb765; --brass-dark: #8d6a2b;
   --felt: #1d7a4f; --felt-mid: #115c39; --felt-low: #073420;
   --leather: #2b1610; --leather-low: #170b08;
@@ -43,13 +43,16 @@ header p { flex-basis: 100%; color: #e3d2b4; }
 #message { min-height: 50px; max-width: 640px; text-align: center; text-shadow: 0 1px 2px #000a; }
 #message b { display: block; color: #ffe9b0; font: 700 23px/1.2 var(--print); }
 
-/* The dealer's things: the chip tray, the shoe and the box for played cards */
+/* The dealer's things: the chip tray, the deck and the box for played cards */
 #rack { display: none; gap: 3px; padding: 5px 7px; border-radius: 0 0 8px 8px; background: linear-gradient(#8f949b, #d8dbe0 30%, #7a7f87); box-shadow: 0 4px 8px rgb(0 0 0 / .5); }
 #rack i { width: 46px; height: 22px; border-radius: 4px; background: linear-gradient(rgb(255 255 255 / .35), transparent 35%, rgb(0 0 0 / .4)), repeating-linear-gradient(90deg, #0006 0 1px, transparent 1px 5px), linear-gradient(90deg, var(--c) 0 34%, var(--s) 34% 42%, var(--c) 42% 70%, var(--s) 70% 78%, var(--c) 78%); }
-.box { position: absolute; top: 12px; width: clamp(56px, 9.5vw, 132px); filter: drop-shadow(0 5px 5px rgb(0 0 0 / .5)); }
-.box svg { display: block; }
-#shoe { right: 3%; }
-#discard { left: 3%; }
+#discard { position: absolute; left: 3%; top: 12px; width: clamp(56px, 9.5vw, 132px); filter: drop-shadow(0 5px 5px rgb(0 0 0 / .5)); }
+#discard svg { display: block; }
+/* The deck gets thinner as cards are played: --cards is how many are left */
+#pile { --side: clamp(48px, 9.5vh, 96px); position: absolute; right: 4%; top: 22px; width: var(--side); }
+#pile svg { position: relative; display: block; width: 100%; }
+#pile::before { content: ""; position: absolute; inset: 14px 0 calc(var(--cards) * var(--side) * -.0045); border-radius: 6px; background: repeating-linear-gradient(#fbf4e2 0 1px, #a8977a 1px 2px); box-shadow: 0 5px 8px rgb(0 0 0 / .45); transition: inset .3s; }
+#pile:empty { display: none; }
 
 /* The cards */
 .cards { --card: clamp(84px, 14.2vh, 126px); display: flex; min-height: var(--card); padding-left: var(--lap, 0px); perspective: 900px; }
@@ -64,16 +67,20 @@ header p { flex-basis: 100%; color: #e3d2b4; }
 @keyframes flip { from { transform: rotateY(90deg) scale(1.05); } }
 
 /* The chips */
-.chip { --c: #f4efe3; --s: #2f5fa8; --t: #1d1a17; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #0000 0 61%, rgb(0 0 0 / .28) 70%), radial-gradient(circle, var(--c) 0 46%, #fff 47% 50%, var(--c) 51% 54%, #0000 55%), repeating-conic-gradient(from -12deg, var(--s) 0 24deg, var(--c) 24deg 60deg); box-shadow: inset 0 2px 2px #fff8, inset 0 -2px 3px #0005, 0 3px 0 color-mix(in srgb, var(--c), #000 48%), 0 7px 9px rgb(0 0 0 / .5); color: var(--t); font: 700 19px/1 var(--print); }
-.c1 { --c: #f4efe3; --s: #2f5fa8; }
-.c2 { --c: #f0c23a; --s: #fff; }
-.c4 { --c: #c2212e; --s: #fff; --t: #fff; }
-.c8 { --c: #1e8a4d; --s: #fff; --t: #fff; }
-.c16 { --c: #245bb0; --s: #fff; --t: #fff; }
+.chip { border-radius: 50%; box-shadow: 0 3px 0 color-mix(in srgb, var(--c), #000 48%), 0 7px 9px rgb(0 0 0 / .5); }
+.chip svg { display: block; width: 100%; height: 100%; }
+.chip text { fill: var(--t); font-family: var(--print); font-weight: 700; text-anchor: middle; }
+.c1 { --c: #f6eedb; --s: #b3243b; --t: #1d1404; }
+.c2 { --c: #e0b04a; --s: #fffaf0; --t: #1d1404; }
+.c4 { --c: #b3243b; --s: #f6eedb; --t: #fff; }
+.c8 { --c: #1e7f4f; --s: #f6eedb; --t: #fff; }
+.c16 { --c: #1f63b5; --s: #f6eedb; --t: #fff; }
 .c32 { --c: #201d1c; --s: #dcb765; --t: #fff; }
-.c64 { --c: #70318f; --s: #fff; --t: #fff; }
-#spot { position: absolute; left: 0; top: 50%; width: clamp(50px, 13%, 74px); aspect-ratio: 1; translate: 0 -46%; border: 2px solid #f0d58c; border-radius: 50%; background: rgb(0 0 0 / .14); }
-#spot .chip { position: absolute; inset: 9%; font-size: clamp(14px, 2.4vh, 18px); font-style: normal; translate: calc(var(--x, 0) * 112%) calc(var(--i) * -6px); animation: placed .28s ease-out; }
+.c64 { --c: #6d3596; --s: #f6eedb; --t: #fff; }
+#spot { position: absolute; left: 0; top: 50%; width: clamp(50px, 13%, 74px); aspect-ratio: 1; translate: 0 -46%; border: 2px solid #f0d58c; border-radius: 50%; background: rgb(0 0 0 / .14); transition: box-shadow .3s; }
+#spot::before { content: "BET"; position: absolute; inset: 0; display: grid; place-items: center; color: #f0d58c; font: 700 14px var(--print); letter-spacing: .08em; }
+#spot.win { box-shadow: 0 0 0 4px rgb(240 213 140 / .3), 0 0 30px 6px rgb(240 213 140 / .45); }
+#spot .chip { position: absolute; inset: 7%; font-style: normal; translate: calc(var(--x, 0) * 112%) calc(var(--i) * -6px); animation: placed .28s ease-out; }
 #spot .won { animation-name: paid; animation-duration: .45s; }
 #spot .lost { animation: taken .5s ease-in .1s forwards; }
 @keyframes placed { from { transform: translateY(120px) scale(1.2); opacity: 0; } }
@@ -89,10 +96,11 @@ header p { flex-basis: 100%; color: #e3d2b4; }
 #moves button { flex: 1; max-width: 170px; min-height: 52px; border: 2px solid var(--brass); border-radius: 26px; background-image: linear-gradient(#fff5, #fff0 45%, #0004) !important; box-shadow: 0 0 0 1px #000, 0 4px 0 #0009, 0 8px 12px #0007; color: #fff; font-weight: 700; font-size: 18px; text-shadow: 0 1px 1px #0008; cursor: pointer; }
 #moves button:active:not(:disabled), #chips button:active:not(:disabled) { transform: translateY(2px); }
 #moves button:disabled { opacity: .38; cursor: default; }
-#moves .plain { background-color: var(--brass); color: #27150a; text-shadow: none; }
+#moves .plain, #moves #double { background-color: #dfb04c; color: var(--on-gold); text-shadow: none; }
 #moves #next { max-width: 280px; }
 #chips { display: flex; justify-content: center; gap: 6px; }
-#chips button { flex: 0 1 56px; aspect-ratio: 1; padding: 0; border: 0; cursor: pointer; }
+#chips button { flex: 0 1 56px; aspect-ratio: 1; padding: 0; border: 0; background: none; cursor: pointer; transition: translate .12s; }
+@media (hover: hover) { #chips button:hover:enabled { translate: 0 -4px; } }
 #chips button:disabled { opacity: .3; cursor: default; }
 #chips .advice { outline: 3px solid #ffe9b0; outline-offset: 3px; }
 #counter { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; margin-bottom: 10px; }
@@ -185,6 +193,7 @@ label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--f
 @media (max-width: 480px) {
   header { padding: 8px 14px; }
   h1 { font-size: 24px; }
+  #pile { --side: 40px; top: 46px; }  /* next to the dealer's cards, under the text */
   #rules { font-size: 35px; }
   #rules-small { font-size: 25px; }
   #print { aspect-ratio: 640 / 108; }
@@ -192,8 +201,7 @@ label.toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--f
   #score b { font-size: 20px; }
   #rail { padding: 6px 12px 12px; }
   #chips { gap: 4px; }
-  #chips button { font-size: 17px; }
 }
 @media (max-width: 480px) and (max-height: 760px) { #print { aspect-ratio: 640 / 66; } }
 @media (hover: none) { kbd { display: none; } }
-@media (prefers-reduced-motion: reduce) { .cards svg, #spot .chip { animation: none !important; } #spot .lost { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cards svg, #spot .chip { animation: none !important; } #spot, #pile::before, #chips button { transition: none; } #spot .lost { display: none; } }

@@ -2,7 +2,7 @@
 {
 const $ = id => document.getElementById(id);
 const NAMES = ['stand', 'hit', 'double'], LETTERS = ['S', 'H', 'D'];
-const COLORS = ['var(--stand)', 'var(--hit)', 'var(--double)'];
+const COLORS = ['var(--stand)', 'var(--hit)', 'var(--double)'], INKS = ['#fff', '#fff', 'var(--on-gold)'];
 const CLOSE = 0.005;  // below this, two moves are worth almost the same
 const SURE = 0.02;  // from this gap on, the page says that the two agents disagree
 const SUITS = ['\u2660', '\u2665', '\u2663', '\u2666'], RANKS = ['', 'A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'];
@@ -101,8 +101,21 @@ function court(rank, suit, ink) {
   return `<g><rect x="23" y="20" width="54" height="100" fill="#fffdf6"/><g>${half}</g><g transform="rotate(180 50 70)">${half}</g><path d="M23 70H77" stroke="#1c1417" stroke-width=".9"/><rect x="23" y="20" width="54" height="100" fill="none" stroke="${ink}" stroke-width="1.4"/></g>`;
 }
 
+// The back of a card, for the dealer's hidden card and the deck. Each one needs its own id.
+function backSvg(id, css = '') {
+  return `<svg viewBox="0 0 100 140"${css} role="img" aria-label="Hidden card"><defs><pattern id="${id}" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(45 50 70)"><path d="M0 0H11M0 0V11" stroke="#e8c878" stroke-width="1.3" opacity=".6"/><circle cx="5.5" cy="5.5" r="1.3" fill="#e8c878" opacity=".75"/></pattern></defs>`
+    + `<rect x=".5" y=".5" width="99" height="139" rx="9" fill="#fffdf6" stroke="#c9b98f"/><rect x="6" y="6" width="88" height="128" rx="5" fill="#8d1b33"/><rect x="6" y="6" width="88" height="128" rx="5" fill="url(#${id})"/><rect x="9.5" y="9.5" width="81" height="121" rx="3" fill="none" stroke="#e8c878" stroke-width="1.2"/>`
+    + `<path d="M50 38 74 70 50 102 26 70Z" fill="#8d1b33" stroke="#e8c878" stroke-width="1.5"/><text x="50" y="70" dy=".35em" font-size="30" fill="#e8c878" text-anchor="middle" font-family="Georgia, serif">${SUITS[0]}</text></svg>`;
+}
+
+// A chip takes its colors from its class in style.css
+function chipSvg(value) {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="var(--c)"/><circle cx="32" cy="32" r="27" fill="none" stroke="var(--s)" stroke-width="10" stroke-dasharray="11 17.27"/><circle cx="32" cy="32" r="31.5" fill="none" stroke="#000" stroke-opacity=".25"/>`
+    + `<circle cx="32" cy="32" r="21.5" fill="var(--c)" stroke="#d9b055" stroke-width="1.6"/><text x="32" y="32" dy=".35em" font-size="${value < 10 ? 27 : 23}">${value}</text></svg>`;
+}
+
 function cardSvg(card, css) {
-  if (!card) return `<svg viewBox="0 0 100 140"${css} role="img" aria-label="Hidden card"><defs><pattern id="back" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#a3142a"/><path d="M0 0H10M0 0V10" stroke="#f6dfc8" stroke-width="1.6"/><circle cx="5" cy="5" r="1.3" fill="#f6dfc8"/></pattern></defs><rect width="100" height="140" rx="9" fill="#fffdf6"/><rect x="6" y="6" width="88" height="128" rx="5" fill="url(#back)"/><rect x="10" y="10" width="80" height="120" rx="3" fill="none" stroke="#fffdf6" stroke-width="1.5"/><ellipse cx="50" cy="70" rx="21" ry="27" fill="#a3142a" stroke="#fffdf6" stroke-width="2.5"/><text x="50" y="82" font-size="34" text-anchor="middle" fill="#fffdf6">\u2660</text></svg>`;
+  if (!card) return backSvg('back', css);
   const suit = SUITS[card.suit], rank = RANKS[card.rank], ink = card.suit % 2 ? '#c4122f' : '#1c1417';
   const corner = `<text x="11.5" y="20" font-size="${rank === 10 ? 16 : 19}" font-weight="700">${rank}</text><text x="11.5" y="35" font-size="15">${suit}</text>`;
   const middle = card.rank > 10 ? court(card.rank, suit, ink)
@@ -124,22 +137,19 @@ function showCards(who, cards) {
   shown[who] = cards.length;
 }
 
-// A box of cards seen from the side: the shoe on the right, the played cards on the left
-function cardBox(full, isShoe) {
-  const edges = Array.from({ length: Math.round(26 * full) }, (_, i) => `<path d="M${(isShoe ? 88 - i * 2.5 : 18 + i * 2.5)} 25V57"/>`).join('');
-  const [body, glass] = isShoe ? ['#1b1512', '#3a2f29'] : ['#5b0f1b', '#8d1f30'];
-  return `<svg viewBox="0 0 106 74"><rect x="4" y="12" width="98" height="56" rx="8" fill="${body}"/><rect x="4" y="12" width="98" height="8" rx="4" fill="${glass}"/><rect x="12" y="24" width="82" height="35" rx="3" fill="#0b0706"/><g stroke="#f5ecd8" stroke-width="1.8">${edges}</g><path d="M14 27H92" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>`
-    + (isShoe && full ? '<g transform="rotate(-12 12 60)"><rect x="-1" y="44" width="25" height="24" rx="2.5" fill="#fffdf6"/><rect x="1.5" y="46.5" width="20" height="19" rx="1.5" fill="#a3142a"/><path d="M1.5 56H21.5M11.5 46.5V65.5" stroke="#f6dfc8" stroke-width="1.2"/></g>' : '')
-    + '</svg>';
+// The box for the played cards, seen from the side
+function playedBox(played) {
+  const edges = Array.from({ length: Math.round(played / 2) }, (_, i) => `<path d="M${18 + i * 2.5} 25V57"/>`).join('');
+  return `<svg viewBox="0 0 106 74"><rect x="4" y="12" width="98" height="56" rx="8" fill="#5b0f1b"/><rect x="4" y="12" width="98" height="8" rx="4" fill="#8d1f30"/><rect x="12" y="24" width="82" height="35" rx="3" fill="#0b0706"/><g stroke="#f5ecd8" stroke-width="1.8">${edges}</g><path d="M14 27H92" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></svg>`;
 }
 
-// The shoe, the played cards, and the chips in the betting circle
+// The deck, the played cards, and the chips in the betting circle
 let outcome = null, spotNow = '';
 function renderTable() {
-  const left = mode === 'count' ? deck.left / 52 : 1;
-  $('shoe').innerHTML = cardBox(left, true);
-  $('discard').innerHTML = cardBox(1 - left, false);
-  const chip = (value, i, css = '', x = 0) => `<i class="chip c${value} ${css}" style="--i:${i};--x:${x}">${value}</i>`;
+  const left = mode === 'count' ? deck.left : 52;
+  $('pile').style.setProperty('--cards', left);
+  $('discard').innerHTML = playedBox(52 - left);
+  const chip = (value, i, css = '', x = 0) => `<i class="chip c${value} ${css}" style="--i:${i};--x:${x}">${chipSvg(value)}</i>`;
   const bets = player.length ? Array(bet / stake).fill(stake) : [];
   let html = bets.map((value, i) => chip(value, i, outcome < 0 ? 'lost' : '')).join('');
   for (let rest = Math.floor(outcome || 0), i = 0; rest >= 1; i++) {
@@ -148,6 +158,7 @@ function renderTable() {
     rest -= value;
   }
   if (html !== spotNow) $('spot').innerHTML = spotNow = html;
+  $('spot').classList.toggle('win', outcome > 0);
 }
 
 function totalText(hand) {
@@ -381,7 +392,7 @@ function renderMap(here) {
     html += `<span>${total}</span>` + cards.map(card => {
       const key = `${total},${card},${ace}`, open = all || found.has(key);
       const move = bestMove(counting ? COUNTING_AGENT.states[key][countPerDeck(deck) + 5] : AGENT.states[key].agent, [STAND, HIT, DOUBLE]);
-      return `<i class="${key === here ? 'here' : ''}"${open ? ` style="background:${COLORS[move]}"` : ''}>${open ? LETTERS[move] : ''}</i>`;
+      return `<i class="${key === here ? 'here' : ''}"${open ? ` style="background:${COLORS[move]};color:${INKS[move]}"` : ''}>${open ? LETTERS[move] : ''}</i>`;
     }).join('');
   }
   $('map').innerHTML = html;
@@ -595,8 +606,9 @@ addEventListener('keydown', event => {
 });
 // If a file is missing, the page keeps the message that is written in index.html
 if (![typeof STAND, typeof AGENT, typeof COUNTING_AGENT, typeof BETTING, typeof EVERY_CARD].includes('undefined')) {
-  $('chips').innerHTML = BETTING.bets.map(bet => `<button data-bet="${bet}" aria-label="Bet ${bet}">${bet}</button>`).join('');
+  $('chips').innerHTML = BETTING.bets.map(bet => `<button data-bet="${bet}" aria-label="Bet ${bet}">${chipSvg(bet)}</button>`).join('');
   for (const chip of $('chips').children) chip.addEventListener('click', () => placeBet(Number(chip.dataset.bet)));
+  $('pile').innerHTML = backSvg('pile-back');
   $('rack').innerHTML = [64, 32, 16, 8, 4, 2, 1].map(value => `<i class="c${value}"></i>`).join('');
   load();
   setMode(location.hash === '#count' ? 'count' : 'simple');
