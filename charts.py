@@ -10,8 +10,10 @@ from matplotlib.patches import Patch, Rectangle
 from blackjack import ALL_MOVES, BASIC_MOVES, DOUBLE, HIT, STAND
 
 INK, SOFT_INK, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
-BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
-MOVES = {HIT: ("H", BLUE, "hit"), STAND: ("S", ORANGE, "stand"), DOUBLE: ("D", AQUA, "double")}
+BLUE, ORANGE = "#257de0", "#f47230"
+# Letter, color, color of the letter, and name of each move. The same colors as in web/style.css.
+MOVES = {HIT: ("H", "#1f63b5", "white", "hit"), STAND: ("S", "#b3243b", "white", "stand"),
+         DOUBLE: ("D", "#a87613", "#1d1404", "double")}
 
 plt.rcParams["font.family"] = ["Segoe UI", "DejaVu Sans"]
 plt.rcParams["text.color"] = INK
@@ -280,10 +282,10 @@ def strategy(policy, path, can_double=False):
         totals = list(range(21, 11 if usable_ace else lowest - 1, -1))
         for row, total in enumerate(totals):
             for column, card in enumerate(dealer_cards):
-                letter, color, _ = MOVES[policy((total, card, usable_ace), moves)]
+                letter, color, letter_color, _ = MOVES[policy((total, card, usable_ace), moves)]
                 ax.add_patch(Rectangle((column + 0.03, row + 0.03), 0.94, 0.94,
                                        color=color, linewidth=0))
-                ax.text(column + 0.5, row + 0.52, letter, color="white",
+                ax.text(column + 0.5, row + 0.52, letter, color=letter_color,
                         ha="center", va="center", weight="bold")
         ax.set_xlim(0, len(dealer_cards))
         ax.set_ylim(rows, 0)
@@ -304,7 +306,7 @@ def strategy(policy, path, can_double=False):
                      "After that, the choice is hit or stand.", color=SOFT_INK, va="top")
     fig.suptitle("What the agent learned to do", x=0.065, y=0.99, ha="left",
                  fontsize=15, weight="bold")
-    fig.legend(handles=[Patch(color=MOVES[move][1], label=f"{MOVES[move][0]} = {MOVES[move][2]}")
+    fig.legend(handles=[Patch(color=MOVES[move][1], label=f"{MOVES[move][0]} = {MOVES[move][3]}")
                         for move in MOVES if move in moves],
                loc="upper right", bbox_to_anchor=(0.985, 1.0), ncols=3, frameon=False)
     fig.tight_layout(rect=(0, 0, 1, 0.96), w_pad=3)
