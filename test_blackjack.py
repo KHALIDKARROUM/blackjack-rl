@@ -154,6 +154,22 @@ def test_both_agents_can_train_with_doubling():
         assert sum(n[DOUBLE] for n in agent.N.values()) > 900  # about 1 first move in 3
 
 
+def test_equal_starts_practice_rare_hands_as_much():
+    random.seed(0)
+    for agent_type in (MonteCarloAgent, QLearningAgent):
+        tries = {}
+        for equal_starts in (False, True):
+            agent = agent_type(epsilon=1.0, first_move_only=True, can_double=True,
+                               equal_starts=equal_starts)
+            agent.train(20_000)
+            # Doubling is only for the first move, so it counts the first hands
+            tries[equal_starts] = agent.N[16, 5, True][DOUBLE], agent.N[16, 10, False][DOUBLE]
+        rare, common = tries[False]
+        assert common > 5 * rare
+        rare, common = tries[True]
+        assert 0.4 < rare / common < 2.5
+
+
 def test_exploration_fades_with_visits():
     agent = MonteCarloAgent(epsilon=0.1, fade=1_000)
     assert agent.exploration_rate(SIXTEEN) == 0.1    # never seen: full exploration

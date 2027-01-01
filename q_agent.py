@@ -32,7 +32,7 @@ class QLearningAgent(MonteCarloAgent):
     def train(self, hands):
         for _ in range(hands):
             self.first_move = True
-            hand = Hand(self.can_double)
+            hand = Hand(self.can_double, self.first_cards())
             state, done = hand.state(), False
             while not done:
                 action = self.explore(state, hand.allowed())

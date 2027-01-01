@@ -9,6 +9,7 @@ your first move can also be to double: the bet is 2, you get exactly one card,
 and your turn ends.
 """
 import random
+from itertools import combinations_with_replacement
 
 STAND, HIT, DOUBLE = 0, 1, 2
 BASIC_MOVES = (STAND, HIT)
@@ -28,13 +29,32 @@ def score(hand):
     return total, False
 
 
+# Every pair of first cards, grouped by what the player sees: the total, and the usable ace
+groups = {}
+for cards in combinations_with_replacement(range(1, 11), 2):
+    groups.setdefault(score(cards), []).append(cards)
+FIRST_CARDS = list(groups.values())
+
+
+def random_start():
+    """My two cards and the dealer's visible card, with every situation equally likely.
+
+    With normal cards, a 16 against a 10 comes about 20 times more often than an ace and a
+    5 against a 5.
+    """
+    return random.choice(random.choice(FIRST_CARDS)), random.randint(1, 10)
+
+
 class Hand:
     """One hand, played one action at a time."""
 
-    def __init__(self, can_double=False):
+    def __init__(self, can_double=False, start=None):
         self.can_double = can_double
-        self.player = [draw(), draw()]
-        self.dealer = [draw(), draw()]
+        if start is None:
+            self.player = [draw(), draw()]
+            self.dealer = [draw(), draw()]
+        else:  # the first cards are chosen, and only the dealer's hidden card is random
+            self.player, self.dealer = list(start[0]), [start[1], draw()]
 
     def allowed(self):
         """The moves you can make now. Doubling is only for the first move."""
@@ -71,13 +91,14 @@ class Hand:
         return None, -bet, True
 
 
-def play(policy, can_double=False):
+def play(policy, can_double=False, start=None):
     """Play one whole hand (one EPISODE).
 
     policy: a function that takes a state and the allowed moves, and returns a move.
+    start: the first cards, from random_start(). Without it, they are dealt as usual.
     Returns the list of (state, action) decisions, and the final reward.
     """
-    hand = Hand(can_double)
+    hand = Hand(can_double, start)
     state, done = hand.state(), False
     decisions = []
     while not done:

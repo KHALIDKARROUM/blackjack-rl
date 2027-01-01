@@ -32,6 +32,8 @@ This is what the Monte Carlo agent learned to do on its first move:
 
 ![First move learned by the Monte Carlo agent, for each total and dealer card](strategy.png)
 
+It practiced every situation equally often. With normal cards, hands with an ace are rare, and it made more mistakes with them.
+
 Average reward per hand (win = 1, draw = 0, loss = -1, and twice as much after a double). Two agents, Monte Carlo and Q-learning, were trained on 1 million hands, and their scores are the average of 8 runs.
 
 | Player | Hit and stand only | With double down |

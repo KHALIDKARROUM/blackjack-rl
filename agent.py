@@ -2,18 +2,19 @@
 import random
 from collections import defaultdict
 
-from blackjack import ALL_MOVES, BASIC_MOVES, HIT, STAND, play
+from blackjack import ALL_MOVES, BASIC_MOVES, HIT, STAND, play, random_start
 
 
 class MonteCarloAgent:
     def __init__(self, epsilon=0.1, fade=None, first_move_only=False, sees_dealer=True,
-                 can_double=False):
+                 can_double=False, equal_starts=False):
         self.epsilon = epsilon          # how often to try a random action
         self.fade = fade                # visits until a state's epsilon has halved
         self.first_move_only = first_move_only  # explore once per hand, then play well
         self.first_move = True          # is this the first move of the hand?
         self.sees_dealer = sees_dealer  # only turned off in experiment 3
         self.can_double = can_double    # play the game with double down
+        self.equal_starts = equal_starts  # train on every situation equally often
 
         # Q[state][action]: average final reward seen after that action
         # N[state][action]: how many times that action was tried
@@ -61,10 +62,14 @@ class MonteCarloAgent:
             error = reward - self.Q[seen][action]
             self.Q[seen][action] += error / self.N[seen][action]
 
+    def first_cards(self):
+        """EXPLORING STARTS: rare hands, like those with an ace, get as much practice."""
+        return random_start() if self.equal_starts else None
+
     def train(self, hands):
         for _ in range(hands):
             self.first_move = True
-            decisions, reward = play(self.explore, self.can_double)
+            decisions, reward = play(self.explore, self.can_double, self.first_cards())
             self.learn(decisions, reward)
 
 

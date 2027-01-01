@@ -48,7 +48,10 @@ if __name__ == "__main__":
     random.seed(42)  # same numbers every run; change it to see how much luck matters
     # The first move of each hand is random, the rest are the best known moves.
     # fading.py shows why this beats exploring 10% of the time on every move.
-    agent = MonteCarloAgent(epsilon=1.0, first_move_only=True, can_double=CAN_DOUBLE)
+    # Every situation is dealt equally often. With normal cards, hands with an ace are rare,
+    # and the agent made more mistakes with them.
+    agent = MonteCarloAgent(epsilon=1.0, first_move_only=True, can_double=CAN_DOUBLE,
+                            equal_starts=True)
 
     print("hands trained   average reward (exploration off)")
     points, done = [], 0
