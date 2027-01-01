@@ -53,14 +53,18 @@ let player = [], dealer = [], stake = 1, bet = 1, phase, choices = [], last = nu
 let deck, hiddenCard = null, guess = 0, helped = false;  // only for the counting game
 const GROW = 'Make points grow';  // the goal used to judge a bet
 const newStats = points => ({ hands: 0, points, lost: 0, moves: 0, same: 0, counts: 0, right: 0 });
-const allStats = {}, found = new Set();
+const allStats = {}, tables = {}, found = new Set();
 let stats;
 
-// Remember the scores in this browser. If it refuses, the game still works and just forgets them.
+// Remember the scores and the table in this browser. Each change is saved at once: leaving in
+// the middle of a hand must not cancel it, or give a new deck. If the browser refuses, the game
+// still works and just forgets them.
 const SAVED = 'blackjack-trainer';
 function save() {
+  const table = tables[mode] = mode === 'count' ? { deck, guess, helped } : {};
+  if (phase === 'play' || phase === 'dealer') Object.assign(table, { phase, player, dealer, hiddenCard, stake, bet, choices });
   try {
-    localStorage.setItem(SAVED, JSON.stringify({ ...allStats, found: [...found] }));
+    localStorage.setItem(SAVED, JSON.stringify({ ...allStats, tables, found: [...found] }));
   } catch { /* nothing to do */ }
 }
 function load() {
@@ -73,7 +77,39 @@ function load() {
       if (scores.every(([, value]) => Number.isFinite(value) && Math.abs(value) < 1e9)) allStats[name] = Object.fromEntries(scores);
     }
     for (const key of saved.found || []) if (Object.hasOwn(AGENT.states, key)) found.add(key);
+    for (const name of ['simple', 'count']) if (isTable(saved.tables?.[name], name)) tables[name] = saved.tables[name];
   } catch { /* start with new scores */ }
+}
+
+// A saved table that is damaged, or from another version of the page, must not break the game
+const whole = (n, from, to) => Number.isInteger(n) && n >= from && n <= to;
+const isCard = card => whole(card.rank, 1, 13) && whole(card.suit, 0, 3);
+const areValues = list => list.length === 3 && list.every(Number.isFinite);
+function isTable(table, name) {
+  if (!table) return false;
+  const { deck, guess, helped, phase, player, dealer, hiddenCard, stake, bet, choices } = table;
+  if (name === 'count') {
+    const different = new Set(deck.cards.filter(isCard).map(card => `${card.rank},${card.suit}`));
+    if (deck.cards.length !== 52 || different.size !== 52 || !whole(deck.left, 1, 52)) return false;
+    if (!whole(deck.count, -20, 20) || !Number.isInteger(guess) || typeof helped !== 'boolean') return false;
+  }
+  if (phase === undefined) return true;  // between two hands
+  const [first, ...rest] = choices, moves = name === 'count' ? rest : choices;
+  return ['play', 'dealer'].includes(phase) && player.length > 1 && dealer.length > 1
+    && [...player, ...dealer].every(isCard) && Object.hasOwn(AGENT.states, situation(player, dealer))
+    && (name === 'count' && phase === 'play' ? isCard(hiddenCard) : hiddenCard === null)
+    && (name === 'count' ? BETTING.bets : [1]).includes(stake) && [stake, 2 * stake].includes(bet)
+    && (name === 'simple' || isBetChoice(first)) && moves.every(isMoveChoice);
+}
+function isBetChoice({ count, perDeck, points, bets, worth, amount, check, risky, cost }) {
+  return [count, points, worth].every(Number.isFinite) && whole(perDeck, -5, 5) && BETTING.bets.includes(amount)
+    && Object.keys(GOALS).every(goal => BETTING.bets.includes(bets[goal]))
+    && typeof check === 'string' && typeof risky === 'boolean' && cost === 0;
+}
+function isMoveChoice({ key, moves, agent, second, why, agentMove, secondMove, move, stake, cost }) {
+  return Object.hasOwn(AGENT.states, key) && areValues(agent) && areValues(second) && typeof why === 'string'
+    && [...moves, agentMove, secondMove, move].every(m => whole(m, STAND, DOUBLE))
+    && BETTING.bets.includes(stake) && Number.isFinite(cost);
 }
 const pause = ms => new Promise(done => setTimeout(done, matchMedia('(prefers-reduced-motion: reduce)').matches ? ms / 3 : ms));
 const signed = (n, digits = 2) => (n < 0 ? '\u2212' : n > 0 ? '+' : '') + Math.abs(n).toFixed(digits);
@@ -251,6 +287,7 @@ function render() {
   renderCount();
   renderAgent();
   keepPlace();
+  save();
 }
 
 // The buttons change during a hand. Someone who uses the Tab key must not lose their place.
@@ -516,11 +553,9 @@ function finish() {
   if (mode === 'count' && stats.points < 1) {  // not enough for the smallest bet
     stats.points = 0;
     phase = 'broke';
-    save();
     say('You are broke', `You lost your ${number(BETTING.start)} points in ${plural(stats.hands, 'hand')}. ${text}`);
     return render();
   }
-  save();
   phase = mode === 'count' ? 'bet' : 'done';
   if (mode === 'count' && shuffleIfNeeded(deck)) {
     guess = 0;
@@ -538,32 +573,45 @@ function setMode(next) {
   stake = bet = 1;
   outcome = null;
   sure = false;
-  const counting = mode === 'count';
+  const counting = mode === 'count', table = tables[mode] || {};
   stats = allStats[mode] ??= newStats(counting ? BETTING.start : 0);
   document.body.dataset.mode = mode;
   $('mode-simple').setAttribute('aria-pressed', !counting);
   $('mode-count').setAttribute('aria-pressed', counting);
   for (const [id, text] of Object.entries(TEXTS[mode])) $(id).textContent = text;
   for (const id of ['counter', 'how', 'worth', 'bets']) $(id).hidden = !counting;
-  if (!counting) return deal();
-  deck = newDeck();
+  shown = { player: 0, dealer: 0 };
   hiddenCard = null;
-  guess = 0;
-  helped = $('show').checked;
+  if (counting) {
+    deck = table.deck || newDeck();
+    guess = table.guess || 0;
+    helped = table.helped || $('show').checked;
+    if (stats.points < 1) return startAgain();
+  }
+  if (table.phase) return continueHand(table);
+  if (!counting) return deal();
   player = [];
   dealer = [];
   phase = 'bet';
-  shown = { player: 0, dealer: 0 };
-  if (stats.points < 1) return startAgain();
-  say('Place your bet', `You have ${number(stats.points)} points${stats.hands ? ` after ${plural(stats.hands, 'hand')}` : ''}. The deck is full, so the count is 0.`);
+  say('Place your bet', `You have ${number(stats.points)} points${stats.hands ? ` after ${plural(stats.hands, 'hand')}` : ''}. `
+    + (deck.left === 52 ? 'The deck is full, so the count is 0.' : 'The deck is where you left it.'));
+  render();
+}
+
+// Back to a hand that was not finished, after a reload or a visit to the other game
+function continueHand(table) {
+  ({ phase, player, dealer, hiddenCard, stake, bet, choices } = table);
+  last = choices[choices.length - 1] || null;
+  if (phase === 'dealer') return dealerTurn('Dealer plays');
+  askMove();
   render();
 }
 
 function startAgain() {
   delete allStats[mode];
+  delete tables[mode];
   if (mode === 'simple') found.clear();
   setMode(mode);
-  save();
 }
 
 // Losing a saved score by accident would be sad, so ask twice
@@ -578,13 +626,19 @@ function changeGuess(change) {
   if (mode !== 'count' || $('show').checked) return;
   guess += change;
   $('guess').textContent = signed(guess, 0);
+  save();
 }
 
 NAMES.forEach((name, move) => $(name).addEventListener('click', () => play(move)));
 $('next').addEventListener('click', () => (phase === 'broke' ? startAgain() : deal()));
 $('reset').addEventListener('click', askReset);
-$('mode-simple').addEventListener('click', () => mode === 'simple' || setMode('simple'));
-$('mode-count').addEventListener('click', () => mode === 'count' || setMode('count'));
+for (const name of ['simple', 'count']) {
+  $('mode-' + name).addEventListener('click', () => {
+    if (mode === name) return;
+    history.replaceState(null, '', '#' + name);  // a reload opens the same game
+    setMode(name);
+  });
+}
 $('less').addEventListener('click', () => changeGuess(-1));
 $('more').addEventListener('click', () => changeGuess(1));
 $('show').addEventListener('change', () => {
@@ -592,6 +646,7 @@ $('show').addEventListener('change', () => {
   if (phase === 'play') askMove();
   renderCount();
   renderAgent();
+  save();
 });
 addEventListener('focusin', event => { atControls = $('controls').contains(event.target); });
 addEventListener('keydown', event => {

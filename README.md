@@ -24,7 +24,7 @@ It is a small project to understand reinforcement learning (RL): Monte Carlo met
 - **Simple game:** an endless deck. After each move, the page shows what the trained agent would have done, and how much each move is worth.
 - **[Count cards](https://khalidkarroum.github.io/blackjack-rl/web/#count):** one real deck and 1,000 points. You keep the count, and choose a bet from 1 to 64 before each hand. The page tells you if your count was right and if your bet was risky, and shows the bets of three agents with different goals. If you lose all your points, the game is over. If you turn on the help, a second agent also tells you when the count is not enough, and why: for example, because no 5 is left.
 
-Both games separate luck from skill: you see your points, and next to them the points you lost to wrong moves. A good decision can still lose. Your points are saved in your browser, on your device only.
+Both games separate luck from skill: you see your points, and next to them the points you lost to wrong moves. A good decision can still lose. Your points and the hand you are playing are saved in your browser, on your device only, so a reload does not cancel a bad hand.
 
 ## Main results
 
