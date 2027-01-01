@@ -23,6 +23,13 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python test_blackjack.py
       - run: node web/test_game.js
+  page:  # play on the real page, with the Chrome that GitHub already has
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node web/test_page.js
   one-command:  # on a new computer, without the libraries
     runs-on: windows-latest
     steps:

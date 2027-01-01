@@ -194,6 +194,7 @@ You can also run each part alone, after `pip install -r requirements.txt`:
 | `python baseline.py` | Scores the simple players | 10 seconds |
 | `python test_blackjack.py` | Checks the games and the agents | 1 minute |
 | `node web/test_game.js` | Checks that the page follows the same rules (needs Node.js) | 15 seconds |
+| `node web/test_page.js` | Plays on the real page and checks the points (needs Node.js, and Chrome or Edge) | 30 seconds |
 
 Times are approximate, on a recent laptop.
 
